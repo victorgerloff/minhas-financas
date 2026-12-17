@@ -4,7 +4,7 @@
 // é decidido pelas regras do banco (database.rules.json): cada login só vê os próprios dados.
 // Se ficarem vazios, o app pede os dois na primeira vez que abrir.
 window.FIN_CONFIG = {
-  databaseURL: '', // ex.: https://minhas-financas-xxxx-default-rtdb.firebaseio.com
+  databaseURL: 'https://minhas-financas-6e414-default-rtdb.firebaseio.com',
   apiKey: '',      // ex.: AIzaSy...
   // Página de downloads dos apps (Android, Windows, Mac), gerados automaticamente pelo GitHub.
   releases: 'https://github.com/victorgerloff/minhas-financas/releases/latest'
