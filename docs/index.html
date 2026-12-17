@@ -223,6 +223,13 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 .tile .v2{font-size:12px;color:var(--tx2);font-weight:600}
 .split{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .linkbtn{color:var(--ac);font-weight:700;font-size:13px}
+.tag-buy,.tag-pay{display:inline-block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;padding:1px 6px;border-radius:6px;vertical-align:1px}
+.tag-buy{background:rgba(251,191,36,.16);color:var(--warn)}.tag-pay{background:rgba(52,211,153,.14);color:var(--ok)}
+.ledger{background:var(--s2);border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px}
+.ledger .l{display:flex;justify-content:space-between;padding:4px 0}
+.ledger .l.tot{border-top:1px solid var(--line2);margin-top:4px;padding-top:8px;font-weight:800;font-size:16px}
+.ledger .plus{color:var(--warn)}.ledger .minus{color:var(--ok)}
+.btn.buy{background:rgba(251,191,36,.14);color:var(--warn);border-color:transparent}
 .due{width:44px;flex:none;border-radius:12px;text-align:center;padding:5px 0 4px;background:var(--s3);color:var(--tx2);line-height:1.05;border:1px solid transparent}
 .due b{display:block;font-size:17px;font-weight:800}
 .due small{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin-top:1px}
@@ -290,6 +297,7 @@ let KEY = CFG.apiKey || localStorage.getItem('fin_key') || '';
 // Rodando dentro do app instalado (Android ou computador) em vez do navegador?
 const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || location.protocol === 'file:' || /Electron/.test(navigator.userAgent);
 const PLATFORM = /Android/i.test(navigator.userAgent) ? 'android' : /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Mac/i.test(navigator.platform) ? 'mac' : /Win/i.test(navigator.platform) ? 'win' : 'other';
+const DEV_ID = localStorage.getItem('fin_dev') || (() => { const v = Date.now().toString(36) + Math.random().toString(36).slice(2, 8); localStorage.setItem('fin_dev', v); return v; })();
 const AUTH_KEY = 'fin_auth', CACHE_KEY = 'fin_cache', QUEUE_KEY = 'fin_queue';
 
 const SECTIONS = [
@@ -376,8 +384,8 @@ const I = {
 };
 
 // ───────────────────────── Estado e cálculos ─────────────────────────
-const KINDS = ['items', 'payments', 'sched', 'settings'];
-let S = { items:{}, payments:{}, sched:{}, settings:{} };
+const KINDS = ['items', 'payments', 'sched', 'buys', 'settings'];
+let S = { items:{}, payments:{}, sched:{}, buys:{}, settings:{} };
 try { const c = JSON.parse(localStorage.getItem(CACHE_KEY) || 'null'); if (c) KINDS.forEach(k => S[k] = c[k] || {}); } catch {}
 let queue = []; try { queue = JSON.parse(localStorage.getItem(QUEUE_KEY) || '[]'); } catch {}
 let month = curYM(), tab = 'home', sect = 'all', search = '', recOnly = false;
@@ -391,9 +399,18 @@ const schedPaid = s => !!(s.p && S.payments[s.p]);
 const nextSched = id => schedOf(id).find(s => !schedPaid(s));
 const paidAll = id => r2(paysOf(id).reduce((a, p) => a + (+p.a || 0), 0));
 const paidMonth = (id, M) => r2(paysOf(id, M).reduce((a, p) => a + (+p.a || 0), 0));
+// Compras (consumo) nos cartões e parcelados: aumentam o que se deve.
+const BUY = new Set(['cartoes', 'parcelados']);
+const canBuy = i => BUY.has(i.s);
+const buys = () => Object.entries(S.buys || {}).map(([id, v]) => ({ id, ...v })).filter(b => b && b.i);
+const buysOf = (id, M) => buys().filter(b => b.i === id && (!M || (b.d || '').slice(0, 7) === M));
+const boughtAll = id => r2(buysOf(id).reduce((a, b) => a + (+b.a || 0), 0));
+const boughtMonth = (id, M) => r2(buysOf(id, M).reduce((a, b) => a + (+b.a || 0), 0));
+// Dívida: saldo inicial + compras − pagamentos.
+const owed = i => r2((+i.total || 0) + (isDebt(i) ? boughtAll(i.id) : 0));
 const active = (i, M) => !i.c || i.c <= M;
-// Quanto falta: dívida = total − tudo que já foi pago; conta mensal = valor do mês − pago no mês.
-const remaining = (i, M) => Math.max(0, r2((+i.total || 0) - (isDebt(i) ? paidAll(i.id) : paidMonth(i.id, M))));
+// Quanto falta: dívida = saldo inicial + compras − tudo que já foi pago; conta mensal = valor do mês − pago no mês.
+const remaining = (i, M) => Math.max(0, r2(isDebt(i) ? owed(i) - paidAll(i.id) : (+i.total || 0) - paidMonth(i.id, M)));
 const paidOf = (i, M) => isDebt(i) ? paidAll(i.id) : paidMonth(i.id, M);
 
 // Cores do vencimento: amarelo faltando até 3 dias; vermelho no dia do vencimento e depois.
@@ -410,7 +427,7 @@ function dueStatus(d, inc) {
 function dueOf(i, M) {
   if (!active(i, M)) return null;
   if (isDebt(i)) {
-    if (+i.total && remaining(i) <= 0) return null;
+    if (owed(i) && remaining(i) <= 0) return null;
     const n = nextSched(i.id);
     if (n) return { d:n.d, paid:false };
     return i.due ? { d:dueDate(M, i.due), paid:paidMonth(i.id, M) > 0 } : null;
@@ -427,7 +444,7 @@ function status(i, M) {
   const inc = i.s === 'receitas', tot = +i.total || 0;
   if (!active(i, M)) return { k:'na', t:'—' };
   if (isDebt(i)) {
-    if (!tot) return { k:'open', t:'Definir valor' };
+    if (!owed(i)) return { k:'open', t:'Definir valor' };
     if (remaining(i) <= 0) return { k:'paid', t:'Quitado' };
     const du = dueOf(i, M);
     if (!du) return { k:'open', t:'Sem data' };
@@ -460,7 +477,7 @@ function agenda(M) {
     if (isDebt(i)) {
       if (schedOf(i.id).some(x => x.d.slice(0, 7) === M)) continue;
       const ps = paidMonth(i.id, M);
-      if (+i.total && remaining(i) <= 0 && !ps) continue;
+      if (owed(i) && remaining(i) <= 0 && !ps) continue;
       const lastP = paysOf(i.id, M).sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
       dueIds.add(i.id);
       out.push({ d:dueDate(M, i.due), i, a:ps, paid:ps > 0, pdate:lastP && lastP.d });
@@ -491,7 +508,7 @@ function totals(M) {
     const cur = i.cur === 'BRL' ? 'BRL' : 'USD';
     const t = T[cur] = T[cur] || { debtTot:0, debtPaid:0, monTot:0, monPaid:0, inc:0, incGot:0, n:0 };
     t.n++;
-    const tot = +i.total || 0, paid = paidOf(i, M);
+    const tot = isDebt(i) ? owed(i) : +i.total || 0, paid = paidOf(i, M);
     if (i.s === 'receitas') { t.inc += Math.max(tot, paid); t.incGot += paid; }
     else if (isDebt(i)) { t.debtTot += Math.max(tot, paid); t.debtPaid += paid; }
     else { t.monTot += Math.max(tot, paid); t.monPaid += paid; }
@@ -554,7 +571,7 @@ function applyLocal(op) {
 }
 function write(m, p, d) {
   const op = { m, p, d };
-  applyLocal(op); queue.push(op); saveQueue(); saveCache(); render(); flush();
+  applyLocal(op); queue.push(op); saveQueue(); saveCache(); render(); flush(); scheduleReminders();
 }
 function saveQueue() { try { localStorage.setItem(QUEUE_KEY, JSON.stringify(queue)); } catch { toast('Sem espaço para guardar offline — conecte-se à internet.'); } }
 let flushing = false;
@@ -597,6 +614,8 @@ async function startStreams() {
       else if (parts.length === 1) { S[k] = msg.data || {}; queue.forEach(applyLocal); }
       else setPath(S, parts, msg.data);
       saveCache(); render();
+      if (k === 'buys') checkNewBuys();
+      scheduleReminders();
     };
     es.addEventListener('put', e => onData(e, false));
     es.addEventListener('patch', e => onData(e, true));
@@ -621,7 +640,7 @@ function draw() {
   $('#month-l').textContent = monthName(month, true);
   document.querySelectorAll('.nav [data-tab]').forEach(b => b.classList.toggle('on', b.dataset.tab === tab));
   $('#month-sw').classList.toggle('hide', tab === 'set');
-  $('#title').innerHTML = esc({ home:'Início', list:'Contas', agenda:'Agenda', rec:'Recibos', set:'Ajustes' }[tab]);
+  $('#title').innerHTML = esc({ home:'Início', list:'Contas', agenda:'Agenda', rec:'Movimentos', set:'Ajustes' }[tab]);
   const m = $('#main'), y = window.scrollY;
   const focused = document.activeElement && document.activeElement.id === 'q';
   m.innerHTML = { home:viewHome, list:viewList, agenda:viewAgenda, rec:viewRec, set:viewSet }[tab]();
@@ -686,19 +705,30 @@ function agRow(e) {
 }
 
 function rowHTML(i) {
-  const st = status(i, month), s = SEC[i.s] || SEC.casa;
-  const tot = +i.total || 0, rem = remaining(i, month), paid = paidOf(i, month);
+  const st = status(i, month), s = SEC[i.s] || SEC.casa, debt = isDebt(i);
+  const tot = debt ? owed(i) : +i.total || 0, rem = remaining(i, month), paid = paidOf(i, month);
   const subs = [];
-  if (tot) subs.push(`${isDebt(i) ? 'total' : 'mês'} ${money(tot, i.cur)}`);
-  if (paid) subs.push(`pago ${money(paid, i.cur)}`);
+  if (canBuy(i)) {
+    const bm = boughtMonth(i.id, month), pm = paidMonth(i.id, month);
+    if (bm) subs.push(`compras ${money(bm, i.cur)}`);
+    if (pm) subs.push(`pago ${money(pm, i.cur)}`);
+    if (+i.lim) subs.push(`disp. ${money(Math.max(0, i.lim - rem), i.cur)}`);
+    if (!subs.length && tot) subs.push(`saldo ${money(rem, i.cur)}`);
+  } else {
+    if (tot) subs.push(`${debt ? 'total' : 'mês'} ${money(tot, i.cur)}`);
+    if (paid) subs.push(`pago ${money(paid, i.cur)}`);
+  }
   if (i.o && i.o !== 'Casal') subs.push(i.o);
   if (!subs.length) subs.push(s.n);
+  // Cartão com limite: a barra mostra o uso do limite. Demais: quanto já foi pago.
+  const util = i.s === 'cartoes' && +i.lim ? Math.min(100, Math.round(rem / i.lim * 100)) : null;
   const pct = tot ? Math.min(100, Math.round(Math.min(paid, tot) / tot * 100)) : 0;
+  const bar = util !== null ? `<div class="mini-bar" title="Uso do limite ${util}%"><i style="width:${util}%;background:${util > 70 ? 'var(--bad)' : util > 30 ? 'var(--warn)' : 'var(--ok)'}"></i></div>`
+    : tot ? `<div class="mini-bar"><i style="width:${pct}%;background:var(--ok)"></i></div>` : '';
   return `<div class="row ${st.k === 'paid' ? 'paidrow' : ''}" data-open="${i.id}" role="button" tabindex="0">
-    <button class="chk ${st.k === 'paid' ? 'paid' : st.k === 'partial' || (isDebt(i) && paid > 0 && rem > 0) ? 'partial' : ''}" data-toggle="${i.id}" aria-label="Pagar">${I.check}</button>
+    <button class="chk ${st.k === 'paid' ? 'paid' : st.k === 'partial' || (debt && paid > 0 && rem > 0) ? 'partial' : ''}" data-toggle="${i.id}" aria-label="Pagar">${I.check}</button>
     ${dueBadge(dueOf(i, month))}
-    <div class="mid"><div class="nm">${esc(i.n)}</div><div class="sub">${esc(subs.join(' · '))}</div>
-      ${tot ? `<div class="mini-bar"><i style="width:${pct}%;background:var(--ok)"></i></div>` : ''}</div>
+    <div class="mid"><div class="nm">${esc(i.n)}</div><div class="sub">${esc(subs.join(' · '))}</div>${bar}</div>
     <div class="rt"><div class="amt num">${tot ? money(rem, i.cur) : '<span class="dim">—</span>'}</div><span class="pill ${st.k}">${esc(st.t)}</span></div>
   </div>`;
 }
@@ -746,21 +776,27 @@ function viewAgenda() {
 }
 
 function viewRec() {
-  const ps = pays().filter(p => (p.d || '').slice(0, 7) === month).sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.ts || 0) - (a.ts || 0));
-  const withR = ps.filter(p => p.r);
-  const sum = {};
-  ps.filter(p => (S.items[p.i] || {}).s !== 'receitas').forEach(p => { const c = (S.items[p.i] || {}).cur === 'BRL' ? 'BRL' : 'USD'; sum[c] = (sum[c] || 0) + (+p.a || 0); });
-  let h = `<div class="card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-    <div><div class="dim" style="font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em">Pago em ${esc(monthName(month))}</div>
-      <div class="num" style="font-size:22px;font-weight:800">${Object.keys(sum).length ? Object.entries(sum).map(([c, v]) => money(v, c)).join('<br>') : money(0)}</div></div>
-    <div style="text-align:right"><div class="num" style="font-weight:700">${ps.length}</div><small class="dim">pagamentos · ${withR.length} com recibo</small></div></div>
-    <div class="seg" style="margin-bottom:14px"><button class="${!recOnly ? 'on' : ''}" data-reconly="0">Todos</button><button class="${recOnly ? 'on' : ''}" data-reconly="1">📷 Fotos de recibos</button></div>`;
+  const inM = x => (x.d || '').slice(0, 7) === month;
+  const ps = pays().filter(inM), bs = buys().filter(inM);
+  const all = ps.map(p => ({ k:'p', x:p })).concat(bs.map(b => ({ k:'b', x:b })))
+    .sort((a, b) => (b.x.d || '').localeCompare(a.x.d || '') || (b.x.ts || 0) - (a.x.ts || 0));
+  const withR = all.filter(e => e.x.r);
+  const sumBy = list => { const o = {}; list.forEach(x => { const c = (S.items[x.i] || {}).cur === 'BRL' ? 'BRL' : 'USD'; o[c] = (o[c] || 0) + (+x.a || 0); }); return o; };
+  const fmt = o => Object.keys(o).length ? Object.entries(o).map(([c, v]) => money(v, c)).join('<br>') : money(0);
+  const paidSum = sumBy(ps.filter(p => (S.items[p.i] || {}).s !== 'receitas')), buySum = sumBy(bs);
+  let h = `<div class="card" style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+    <div><div class="dim" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em">Pago em ${esc(monthName(month, true))}</div>
+      <div class="num" style="font-size:20px;font-weight:800;color:var(--ok)">${fmt(paidSum)}</div><small class="dim">${ps.length} pagamento(s)</small></div>
+    <div><div class="dim" style="font-size:11px;font-weight:800;text-transform:uppercase;letter-spacing:.05em">Compras no cartão</div>
+      <div class="num" style="font-size:20px;font-weight:800;color:var(--warn)">${fmt(buySum)}</div><small class="dim">${bs.length} compra(s)</small></div>
+  </div>
+    <div class="seg" style="margin-bottom:14px"><button class="${!recOnly ? 'on' : ''}" data-reconly="0">Todos</button><button class="${recOnly ? 'on' : ''}" data-reconly="1">📷 Fotos (${withR.length})</button></div>`;
   if (recOnly) {
-    return h + (withR.length ? `<div class="rgrid">${withR.map(p => { const it = S.items[p.i] || {}; return `<button class="rcell" data-view="${p.id}">${p.th ? `<img src="${p.th}" alt="">` : ''}<span>${esc(it.n || '')} · ${dShort(p.d)}</span></button>`; }).join('')}</div>`
-      : `<div class="card empty">Nenhuma foto de recibo neste mês.<br>Ao registrar um pagamento, toque em “Câmera” ou “Galeria”.</div>`);
+    return h + (withR.length ? `<div class="rgrid">${withR.map(e => { const it = S.items[e.x.i] || {}; return `<button class="rcell" data-view="${e.x.id}">${e.x.th ? `<img src="${e.x.th}" alt="">` : ''}<span>${e.k === 'b' ? '🛒 ' : ''}${esc(it.n || '')} · ${dShort(e.x.d)}</span></button>`; }).join('')}</div>`
+      : `<div class="card empty">Nenhuma foto de recibo neste mês.<br>Ao registrar um pagamento ou compra, toque em “Câmera” ou “Galeria”.</div>`);
   }
-  if (!ps.length) return h + `<div class="card empty">Nenhum pagamento feito em ${esc(monthName(month))}.</div>`;
-  return h + `<div class="card" style="padding:6px 16px">` + ps.map(p => histHTML(p, true)).join('') + `</div>`;
+  if (!all.length) return h + `<div class="card empty">Nenhum pagamento ou compra em ${esc(monthName(month))}.</div>`;
+  return h + `<div class="card" style="padding:6px 16px">` + all.map(e => e.k === 'b' ? buyHTML(e.x, true) : histHTML(e.x, true)).join('') + `</div>`;
 }
 
 function histHTML(p, showItem) {
@@ -769,16 +805,31 @@ function histHTML(p, showItem) {
     ${p.r ? `<button class="th" data-view="${p.id}" style="padding:0;overflow:hidden">${p.th ? `<img src="${p.th}" style="width:44px;height:44px;object-fit:cover" alt="Recibo">` : I.img}</button>`
           : `<button class="th" data-attach="${p.id}" title="Anexar foto do recibo">${I.cam}</button>`}
     <div class="m" ${showItem ? `data-open="${p.i}" role="button"` : ''}>
-      <b>${showItem ? esc(it.n || 'Conta removida') : dateBR(p.d)}</b>
+      <b>${showItem ? esc(it.n || 'Conta removida') : dateBR(p.d)}${canBuy(it) ? ' <span class="tag-pay">Pagamento</span>' : ''}</b>
       <small>${showItem ? dateBR(p.d) : ''}${!isDebt(it) && p.m ? `${showItem ? ' · ' : ''}ref. ${esc(monthName(p.m, true))}` : ''}${p.note ? ' · ' + esc(p.note) : ''}</small>
     </div>
-    <b class="num" style="color:${inc ? 'var(--ok)' : 'inherit'}">${inc ? '+' : ''}${money(p.a, it.cur)}</b>
+    <b class="num" style="color:${inc || canBuy(it) ? 'var(--ok)' : 'inherit'}">${inc ? '+' : canBuy(it) ? '−' : ''}${money(p.a, it.cur)}</b>
     <button class="icon-btn" data-delpay="${p.id}" aria-label="Apagar pagamento" style="width:32px;height:32px;background:none">${I.trash}</button>
+  </div>`;
+}
+
+function buyHTML(b, showItem) {
+  const it = S.items[b.i] || {};
+  return `<div class="hist">
+    ${b.r ? `<button class="th" data-view="${b.id}" style="padding:0;overflow:hidden">${b.th ? `<img src="${b.th}" style="width:44px;height:44px;object-fit:cover" alt="Recibo">` : I.img}</button>`
+          : `<button class="th" data-attach="${b.id}" title="Anexar foto do recibo">${I.cam}</button>`}
+    <div class="m" ${showItem ? `data-open="${b.i}" role="button"` : ''}>
+      <b>${showItem ? esc(it.n || 'Conta removida') + ' · ' : ''}<span class="tag-buy">Compra</span> ${esc(b.desc || '')}</b>
+      <small>${dateBR(b.d)}${b.who ? ' · ' + esc(b.who) : ''}${b.note ? ' · ' + esc(b.note) : ''}</small>
+    </div>
+    <b class="num" style="color:var(--warn)">+${money(b.a, it.cur)}</b>
+    <button class="icon-btn" data-delbuy="${b.id}" aria-label="Apagar compra" style="width:32px;height:32px;background:none">${I.trash}</button>
   </div>`;
 }
 
 function viewSet() {
   return `<div class="grid2"><div>
+  ${notifCard()}
   ${downloadCard()}
   <div class="card"><h3>Como os valores funcionam</h3>
     <ol class="steps" style="list-style:none;padding:0">
@@ -838,6 +889,7 @@ function fillSheet(sh) {
   else if (sh.kind === 'edit') { c.innerHTML = editHTML(sh.args); bindEdit(sh); }
   else if (sh.kind === 'pay') { c.innerHTML = payHTML(sh.args); bindPay(sh); }
   else if (sh.kind === 'sched') { c.innerHTML = schedHTML(sh.args); bindSched(sh); }
+  else if (sh.kind === 'buy') { c.innerHTML = buyHTML_form(sh.args); bindBuy(sh); }
   else if (sh.kind === 'add') c.innerHTML = addHTML();
 }
 function refreshSheets() { sheets.filter(s => s.kind === 'detail').forEach(fillSheet); }
@@ -845,29 +897,33 @@ addEventListener('keydown', e => { if (e.key === 'Escape') { if ($('.viewer')) $
 
 function detailHTML(i) {
   const s = SEC[i.s] || SEC.casa, st = status(i, month), inc = i.s === 'receitas', debt = isDebt(i);
-  const tot = +i.total || 0, paid = paidOf(i, month), rem = remaining(i, month);
+  const tot = debt ? owed(i) : +i.total || 0, paid = paidOf(i, month), rem = remaining(i, month);
   const pct = tot ? Math.min(100, Math.round(Math.min(paid, tot) / tot * 100)) : 0;
   const ps = paysOf(i.id).sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.ts || 0) - (a.ts || 0));
+  const bs = canBuy(i) ? buysOf(i.id) : [];
+  const hist = ps.map(p => ({ k:'p', d:p.d, ts:p.ts, x:p })).concat(bs.map(b => ({ k:'b', d:b.d, ts:b.ts, x:b })))
+    .sort((a, b) => (b.d || '').localeCompare(a.d || '') || (b.ts || 0) - (a.ts || 0));
   const kv = [];
-  if (i.s === 'cartoes') { kv.push(['Limite', +i.lim ? money(i.lim, i.cur) : '—']); kv.push(['Disponível', +i.lim ? money(Math.max(0, i.lim - rem), i.cur) : '—']); }
   if (debt && +i.apr) kv.push(['Juros (APR)', `${i.apr}%`]);
   kv.push([inc ? 'Cai no dia' : debt ? 'Vencimento da fatura' : 'Vencimento', i.due ? `dia ${i.due}` : '—']);
   kv.push(['Responsável', i.o || '—']);
   let h = `<div class="sh-head"><div class="avatar" style="background:${s.c}22;color:${s.c}">${s.ic}</div>
       <div class="t"><h2>${esc(i.n)}</h2><small>${s.n} · ${i.cur === 'BRL' ? 'em reais' : 'em dólar'}${i.auto ? ' · débito automático' : ''}</small></div>
       <button class="icon-btn" data-edit="${i.id}" aria-label="Editar">${I.edit}</button><button class="icon-btn" data-close aria-label="Fechar">${I.close}</button></div>
-    <div class="card" style="background:var(--s2);margin-bottom:12px">
+    ${canBuy(i) ? cardSummary(i, st, rem) : `<div class="card" style="background:var(--s2);margin-bottom:12px">
       <div class="split"><span class="muted" style="font-size:13px">${inc ? 'Falta receber' : 'Falta pagar'}${debt ? '' : ' em ' + esc(monthName(month))}</span><span class="pill ${st.k}">${esc(st.t)}</span></div>
       <div class="rem-big num">${money(rem, i.cur)}</div>
       <div class="bar" style="margin:8px 0"><i style="width:${pct}%"></i></div>
       <div class="split num" style="font-size:13px"><span class="muted">${inc ? 'Recebido' : 'Pago'} ${money(paid, i.cur)}</span><span class="muted">${debt ? 'Valor total' : 'Valor do mês'} ${tot ? money(tot, i.cur) : '—'}</span></div>
-    </div>
+    </div>`}
     <div class="kv num">${kv.map(([k, v]) => `<div><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('')}</div>
     ${i.note ? `<div class="card" style="background:var(--s2);font-size:14px;white-space:pre-wrap">${esc(i.note)}</div>` : ''}
     <div class="btns">
-      <button class="btn pri" data-pay="${i.id}">${I.rcpt} ${inc ? 'Registrar recebimento' : 'Registrar pagamento'}</button>
-      ${debt ? `<button class="btn" data-newsched="${i.id}" style="flex:.8">${I.cal} Programar datas</button>` : ''}
-    </div>`;
+      <button class="btn pri" data-pay="${i.id}">${I.rcpt} ${inc ? 'Registrar recebimento' : canBuy(i) ? 'Pagamento' : 'Registrar pagamento'}</button>
+      ${canBuy(i) ? `<button class="btn buy" data-buy="${i.id}">🛒 Compra</button>` : ''}
+      ${debt && !canBuy(i) ? `<button class="btn" data-newsched="${i.id}" style="flex:.8">${I.cal} Programar datas</button>` : ''}
+    </div>
+    ${canBuy(i) ? `<button class="btn" data-newsched="${i.id}" style="width:100%;margin:-6px 0 16px">${I.cal} Programar datas de pagamento</button>` : ''}`;
   if (debt) {
     const sc = schedOf(i.id);
     const open = sc.filter(x => !schedPaid(x)), openSum = r2(open.reduce((a, x) => a + (+x.a || 0), 0));
@@ -885,14 +941,35 @@ function detailHTML(i) {
     } else h += `<div class="empty" style="padding:12px">Nenhuma data programada. Toque em “Programar datas” para colocar quando cada pagamento será feito.</div>`;
     h += `<div style="height:14px"></div>`;
   }
-  h += `<h3 style="font-size:13px;color:var(--tx3);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 4px">Histórico de pagamentos</h3>
-    ${ps.length ? ps.map(p => histHTML(p, false)).join('') : '<div class="empty">Nenhum pagamento registrado ainda.</div>'}`;
+  h += `<h3 style="font-size:13px;color:var(--tx3);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 4px">${canBuy(i) ? 'Compras e pagamentos' : 'Histórico de pagamentos'}</h3>
+    ${hist.length ? hist.map(e => e.k === 'b' ? buyHTML(e.x, false) : histHTML(e.x, false)).join('') : `<div class="empty">${canBuy(i) ? 'Nenhuma compra ou pagamento registrado ainda.' : 'Nenhum pagamento registrado ainda.'}</div>`}`;
   return h;
+}
+
+// Resumo do cartão: saldo inicial + compras − pagamentos = saldo atual; e o limite.
+function cardSummary(i, st, rem) {
+  const c = i.cur, ini = +i.total || 0, ba = boughtAll(i.id), pa = paidAll(i.id);
+  const bm = boughtMonth(i.id, month), pm = paidMonth(i.id, month);
+  const lim = +i.lim || 0, util = lim ? Math.min(100, Math.round(rem / lim * 100)) : 0;
+  return `<div class="card" style="background:var(--s2);margin-bottom:12px">
+      <div class="split"><span class="muted" style="font-size:13px">Saldo atual (falta pagar)</span><span class="pill ${st.k}">${esc(st.t)}</span></div>
+      <div class="rem-big num">${money(rem, c)}</div>
+      ${lim ? `<div class="split num" style="font-size:13px;margin-top:8px"><span class="muted">Limite ${money(lim, c)} · usado ${util}%</span><b style="color:${util > 70 ? 'var(--bad)' : 'var(--ok)'}">Disponível ${money(Math.max(0, lim - rem), c)}</b></div>
+        <div class="bar util" style="margin-top:6px"><i style="width:${util}%"></i></div>` : `<div class="dim" style="font-size:12px;margin-top:6px">Coloque o limite em ✏️ para ver quanto ainda pode usar.</div>`}
+    </div>
+    <div class="ledger num">
+      <div class="l"><span class="muted">Saldo inicial</span><span>${money(ini, c)}</span></div>
+      <div class="l"><span class="plus">+ Compras (consumo)</span><span class="plus">${money(ba, c)}</span></div>
+      <div class="l"><span class="minus">− Pagamentos</span><span class="minus">${money(pa, c)}</span></div>
+      <div class="l tot"><span>= Saldo atual</span><span>${money(rem, c)}</span></div>
+    </div>
+    <div class="kv num"><div><small>Compras em ${esc(monthName(month, true))}</small><b style="color:var(--warn)">${money(bm, c)}</b></div><div><small>Pago em ${esc(monthName(month, true))}</small><b style="color:var(--ok)">${money(pm, c)}</b></div></div>`;
 }
 
 function addHTML() {
   return `<h2>O que você quer fazer?</h2>
     <button class="row" data-pay=""><span class="avatar" style="background:#8b7bff22">🧾</span><div class="mid"><div class="nm">Registrar pagamento</div><div class="sub">Com data e foto do recibo, se quiser</div></div></button>
+    <button class="row" data-buy=""><span class="avatar" style="background:#fbbf2422">🛒</span><div class="mid"><div class="nm">Registrar compra no cartão</div><div class="sub">Consumo que usa o limite</div></div></button>
     <button class="row" data-new=""><span class="avatar" style="background:#34d39922">➕</span><div class="mid"><div class="nm">Nova conta ou despesa</div><div class="sub">Cartão, conta fixa, assinatura…</div></div></button>
     <button class="row" data-new="emprestimos"><span class="avatar" style="background:#fb923c22">🏦</span><div class="mid"><div class="nm">Novo empréstimo</div><div class="sub">Valor total e datas de pagamento</div></div></button>
     <button class="row" data-new="receitas"><span class="avatar" style="background:#34d39922">💰</span><div class="mid"><div class="nm">Novo valor a receber</div><div class="sub">Dividendo, aluguel, reembolso…</div></div></button>`;
@@ -928,10 +1005,13 @@ function bindEdit(sh) {
       const w = el.dataset.show;
       el.classList.toggle('hide', !(w === 'debt' ? debt : w === 'card' ? s === 'cartoes' : !debt));
     });
-    sh.ov.querySelector('#tot-l').textContent = s === 'receitas' ? 'Valor a receber (mês)' : debt ? 'Valor total da dívida' : 'Valor do mês';
+    sh.ov.querySelector('#tot-l').textContent = s === 'receitas' ? 'Valor a receber (mês)' : BUY.has(s) ? 'Saldo devedor inicial' : debt ? 'Valor total da dívida' : 'Valor do mês';
     sh.ov.querySelector('#due-l').textContent = s === 'receitas' ? 'Dia que cai (todo mês)' : debt ? 'Dia do vencimento da fatura/parcela (todo mês)' : 'Dia do vencimento (todo mês)';
     const cur = f.cur.value;
-    sh.ov.querySelector('#tot-h').innerHTML = debt
+    const bought = id ? boughtAll(id) : 0;
+    sh.ov.querySelector('#tot-h').innerHTML = BUY.has(s)
+      ? `Quanto você já devia neste ${s === 'cartoes' ? 'cartão' : 'parcelado'} antes de começar a usar o app. Compras novas (🛒) e pagamentos você registra separadamente.${bought || paid ? ` Hoje: + compras <b>${money(bought, cur)}</b> − pagamentos <b>${money(paid, cur)}</b> = saldo <b>${money(Math.max(0, parseMoney(f.total.value) + bought - paid), cur)}</b>.` : ''}`
+      : debt
       ? (paid ? `Já pago: <b>${money(paid, cur)}</b> · falta: <b>${money(Math.max(0, parseMoney(f.total.value) - paid), cur)}</b>. O valor total inclui o que já foi pago.` : 'Cada pagamento registrado diminui este valor automaticamente.')
       : 'O que você pagar no mês é descontado deste valor; no mês seguinte ele volta cheio.';
   };
@@ -1017,6 +1097,62 @@ function payHTML({ id, sid }) {
     <button class="btn pri" style="width:100%" type="submit">Salvar</button>
   </form>`;
 }
+// Registrar compra (consumo) num cartão ou parcelado.
+function buyHTML_form({ id }) {
+  const opts = SECTIONS.filter(s => BUY.has(s.k)).map(s => {
+    const l = items().filter(i => i.s === s.k).sort((a, b) => a.n.localeCompare(b.n));
+    return l.length ? `<optgroup label="${s.n}">${l.map(i => `<option value="${i.id}" ${i.id === id ? 'selected' : ''}>${esc(i.n)}</option>`).join('')}</optgroup>` : '';
+  }).join('');
+  const it = id ? S.items[id] : null;
+  return `<div class="sh-head"><div class="t"><h2>🛒 Registrar compra</h2>${it ? `<small>${esc(it.n)}</small>` : '<small>Consumo que usa o limite do cartão</small>'}</div><button class="icon-btn" data-close>${I.close}</button></div>
+  <form id="bf" autocomplete="off">
+    <div class="f ${id ? 'hide' : ''}"><label>Cartão</label><select name="i" required><option value="">Escolha…</option>${opts}</select></div>
+    <div class="f"><label>O que foi</label><input name="desc" placeholder="Ex.: mercado, gasolina, Amazon"></div>
+    <div class="f2"><div class="f"><label>Valor <span id="bcur-l"></span></label><input name="a" inputmode="decimal" required placeholder="0,00"></div>
+      <div class="f"><label>Data da compra</label><input name="d" type="date" value="${today()}" required></div></div>
+    <div class="f"><label>Quem usou</label><div class="seg" id="who">${['Victor', 'Aline'].map(p => `<button type="button" data-w="${p}" class="${(it && it.o === p) || (!it || it.o === 'Casal') && p === 'Victor' ? 'on' : ''}">${p}</button>`).join('')}</div></div>
+    <div id="buy-h" class="dim" style="font-size:12px;margin:-2px 2px 12px"></div>
+    <div class="f"><label>Foto do recibo (opcional)</label>
+      <div id="ph-box"></div>
+      <div class="photo-acts"><button type="button" class="btn" data-pick="cam">${I.cam} Câmera</button><button type="button" class="btn" data-pick="file">${I.img} Galeria / arquivo</button></div>
+    </div>
+    <button class="btn pri" style="width:100%;background:linear-gradient(135deg,#f59e0b,#f97316)" type="submit">Salvar compra</button>
+  </form>`;
+}
+function bindBuy(sh) {
+  const f = sh.ov.querySelector('#bf');
+  let who = (sh.ov.querySelector('#who .on') || {}).dataset?.w || 'Victor';
+  pendingPhoto = null;
+  sh.ov.querySelector('#who').addEventListener('click', e => { const b = e.target.closest('[data-w]'); if (!b) return; who = b.dataset.w; sh.ov.querySelectorAll('#who button').forEach(x => x.classList.toggle('on', x === b)); });
+  const hint = () => {
+    const it = S.items[f.i.value], el = sh.ov.querySelector('#buy-h');
+    sh.ov.querySelector('#bcur-l').textContent = it ? (it.cur === 'BRL' ? '(R$)' : '(US$)') : '';
+    if (!it) { el.textContent = ''; return; }
+    const rem = remaining({ id:f.i.value, ...it }), a = parseMoney(f.a.value), after = rem + a, lim = +it.lim || 0;
+    el.innerHTML = `Saldo agora ${money(rem, it.cur)} → depois da compra <b>${money(after, it.cur)}</b>` +
+      (lim ? ` · disponível <b style="color:${after > lim ? 'var(--bad)' : 'var(--ok)'}">${money(lim - after, it.cur)}</b>${after > lim ? ' ⚠️ passa do limite' : ''}` : '');
+  };
+  f.addEventListener('input', hint); f.i.addEventListener('change', hint); hint();
+  const box = sh.ov.querySelector('#ph-box');
+  const showPh = () => { box.innerHTML = pendingPhoto ? `<div class="photo"><img src="${pendingPhoto.th}" alt=""><div style="flex:1">Foto pronta</div><button type="button" class="icon-btn" data-rmphoto>${I.trash}</button></div>` : ''; };
+  sh.onPhoto = ph => { pendingPhoto = ph; showPh(); };
+  box.addEventListener('click', e => { if (e.target.closest('[data-rmphoto]')) { pendingPhoto = null; showPh(); } });
+  if (!sh.args.id) setTimeout(() => f.i.focus(), 250); else setTimeout(() => f.desc.focus(), 250);
+  f.addEventListener('submit', e => {
+    e.preventDefault();
+    const iid = f.i.value, it = S.items[iid];
+    if (!it) return toast('Escolha o cartão');
+    const a = parseMoney(f.a.value); if (!(a > 0)) return toast('Digite o valor');
+    const bid = uid();
+    const b = { i:iid, a, d:f.d.value || today(), desc:f.desc.value.trim() || null, who, ts:Date.now(), dev:DEV_ID };
+    if (pendingPhoto) { const rid = uid(); write('PUT', 'receipts/' + rid, { img:pendingPhoto.full, i:iid, b:bid, ts:Date.now() }); b.r = rid; b.th = pendingPhoto.th; }
+    write('PUT', 'buys/' + bid, clean(b));
+    pendingPhoto = null; closeSheet(sh);
+    const rem = remaining({ id:iid, ...S.items[iid] });
+    toast(`Compra registrada · saldo ${money(rem, it.cur)}${+it.lim ? ' · disponível ' + money(it.lim - rem, it.cur) : ''}`);
+  });
+}
+
 let pendingPhoto = null;
 function bindPay(sh) {
   const f = sh.ov.querySelector('#pf');
@@ -1057,7 +1193,7 @@ function bindPay(sh) {
     const a = parseMoney(f.a.value); if (!(a > 0)) return toast('Digite o valor');
     const d = f.d.value || today();
     const pid = uid();
-    const p = { i:iid, a, d, m:(f.m && f.m.value) || d.slice(0, 7), note:f.note.value.trim() || null, ts:Date.now() };
+    const p = { i:iid, a, d, m:(f.m && f.m.value) || d.slice(0, 7), note:f.note.value.trim() || null, ts:Date.now(), dev:DEV_ID };
     const scid = f.sc ? f.sc.value : '';
     if (scid) p.sc = scid;
     if (pendingPhoto) { const rid = uid(); write('PUT', 'receipts/' + rid, { img:pendingPhoto.full, i:iid, p:pid, ts:Date.now() }); p.r = rid; p.th = pendingPhoto.th; }
@@ -1135,10 +1271,10 @@ async function onFile(e) {
   let ph; try { ph = await processPhoto(file); } catch { return toast('Não consegui abrir essa imagem. Tente JPG ou uma captura de tela.'); }
   const t = photoTarget; photoTarget = null;
   if (t && t.sheet && t.sheet.onPhoto) t.sheet.onPhoto(ph);
-  else if (t && t.payId && S.payments[t.payId]) {
-    const p = S.payments[t.payId], rid = uid();
+  else if (t && t.payId && (S.payments[t.payId] || S.buys[t.payId])) {
+    const kind = S.payments[t.payId] ? 'payments' : 'buys', p = S[kind][t.payId], rid = uid();
     write('PUT', 'receipts/' + rid, { img:ph.full, i:p.i, p:t.payId, ts:Date.now() });
-    write('PATCH', 'payments/' + t.payId, { r:rid, th:ph.th });
+    write('PATCH', kind + '/' + t.payId, { r:rid, th:ph.th });
     toast('Recibo anexado ✓');
   }
 }
@@ -1146,7 +1282,7 @@ $('#file-in').addEventListener('change', onFile);
 $('#cam-in').addEventListener('change', onFile);
 const rcache = {};
 async function viewReceipt(pid) {
-  const p = S.payments[pid]; if (!p || !p.r) return;
+  const p = S.payments[pid] || S.buys[pid]; if (!p || !p.r) return;
   const it = S.items[p.i] || {};
   const v = document.createElement('div'); v.className = 'viewer';
   v.innerHTML = `<div class="vt"><div><b>${esc(it.n || '')}</b><br><small style="opacity:.7">${dateBR(p.d)} · ${money(p.a, it.cur)}${p.note ? ' · ' + esc(p.note) : ''}</small></div>
@@ -1168,7 +1304,7 @@ async function viewReceipt(pid) {
 
 // ───────────────────────── Eventos ─────────────────────────
 document.addEventListener('click', e => {
-  const t = e.target.closest('[data-toggle],[data-paysched],[data-open],[data-close],[data-edit],[data-pay],[data-new],[data-newsched],[data-delsched],[data-delitem],[data-delpay],[data-view],[data-attach],[data-pick],[data-go],[data-sect],[data-tab],[data-mstep],[data-reconly]');
+  const t = e.target.closest('[data-toggle],[data-paysched],[data-open],[data-close],[data-edit],[data-pay],[data-new],[data-newsched],[data-delsched],[data-delitem],[data-delpay],[data-buy],[data-delbuy],[data-view],[data-attach],[data-pick],[data-go],[data-sect],[data-tab],[data-mstep],[data-reconly]');
   if (!t) return;
   const d = t.dataset;
   if ('toggle' in d) { e.stopPropagation(); toggle(d.toggle); return; }
@@ -1179,6 +1315,12 @@ document.addEventListener('click', e => {
   if ('delpay' in d) {
     const p = S.payments[d.delpay]; if (!p) return;
     if (confirm(`Apagar este pagamento de ${money(p.a, (S.items[p.i] || {}).cur)}?\nO valor volta para o “falta pagar”.`)) { delPay({ id:d.delpay, ...p }); toast('Pagamento apagado'); }
+    return;
+  }
+  if ('buy' in d) { if (sheets.length && sheets[sheets.length - 1].kind === 'add') closeSheet(); openSheet('buy', { id:d.buy || null }); return; }
+  if ('delbuy' in d) {
+    const b = S.buys[d.delbuy]; if (!b) return;
+    if (confirm(`Apagar esta compra de ${money(b.a, (S.items[b.i] || {}).cur)}?\nO valor sai do saldo do cartão.`)) { if (b.r) write('DELETE', 'receipts/' + b.r); write('DELETE', 'buys/' + d.delbuy); toast('Compra apagada'); }
     return;
   }
   if ('delsched' in d) {
@@ -1197,6 +1339,7 @@ document.addEventListener('click', e => {
     if (!confirm(`Apagar “${it.n}”${n ? ` e seus ${n} pagamento(s)` : ''}? Isso não pode ser desfeito.`)) return;
     paysOf(d.delitem).forEach(p => { if (p.r) write('DELETE', 'receipts/' + p.r); write('DELETE', 'payments/' + p.id); });
     schedOf(d.delitem).forEach(x => write('DELETE', 'sched/' + x.id));
+    buysOf(d.delitem).forEach(b => { if (b.r) write('DELETE', 'receipts/' + b.r); write('DELETE', 'buys/' + b.id); });
     write('DELETE', 'items/' + d.delitem);
     while (sheets.length) closeSheet();
     toast('Conta apagada'); return;
@@ -1209,14 +1352,24 @@ document.addEventListener('click', e => {
 $('#fab').addEventListener('click', () => openSheet('add'));
 document.addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.matches && e.target.matches('.row[data-open]')) openSheet('detail', { id:e.target.dataset.open }); });
 document.addEventListener('input', e => { if (e.target.id === 'q') { search = e.target.value; render(); } });
+document.addEventListener('change', e => {
+  const t = e.target;
+  if (t.id === 'n-days') write('PATCH', 'settings', { nDays:+t.value });
+  else if (t.id === 'n-hour') write('PATCH', 'settings', { nHour:+t.value });
+  else if (t.id === 'n-due') write('PATCH', 'settings', { nDue:t.checked });
+  else if (t.id === 'n-buys') write('PATCH', 'settings', { nBuys:t.checked });
+});
 document.addEventListener('click', e => {
   const b = e.target.closest('button'); const id = b && b.id;
   if (id === 'logout') { if (confirm('Sair deste aparelho?')) { saveAuth(null); localStorage.removeItem(CACHE_KEY); localStorage.removeItem(QUEUE_KEY); location.reload(); } }
   else if (id === 'export') {
-    const blob = new Blob([JSON.stringify({ app:'minhas-financas', v:2, at:new Date().toISOString(), items:S.items, sched:S.sched, payments:Object.fromEntries(Object.entries(S.payments).map(([k, v]) => [k, { ...v, th:undefined }])) }, null, 1)], { type:'application/json' });
+    const blob = new Blob([JSON.stringify({ app:'minhas-financas', v:2, at:new Date().toISOString(), items:S.items, sched:S.sched, buys:Object.fromEntries(Object.entries(S.buys || {}).map(([k, v]) => [k, { ...v, th:undefined }])), payments:Object.fromEntries(Object.entries(S.payments).map(([k, v]) => [k, { ...v, th:undefined }])) }, null, 1)], { type:'application/json' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `financas-backup-${today()}.json`; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   }
   else if (id === 'import') $('#import-in').click();
+  else if (id === 'n-on') enableNotif();
+  else if (id === 'n-off') disableNotif();
+  else if (id === 'n-test') showNotif('🔔 Minhas Finanças', 'As notificações estão funcionando neste aparelho.', 'test-' + Date.now());
   else if (id === 'reseed') { const n = seed(true); toast(n ? `${n} conta(s) restaurada(s)` : 'Nenhuma conta faltando'); }
   else if (id === 'install-btn' && installEvt) { installEvt.prompt(); installEvt = null; render(); }
 });
@@ -1227,6 +1380,7 @@ $('#import-in').addEventListener('change', async e => {
     if (!confirm(`Importar ${Object.keys(j.items).length} contas e ${Object.keys(j.payments || {}).length} pagamentos?`)) return;
     write('PATCH', 'items', j.items);
     if (j.sched && Object.keys(j.sched).length) write('PATCH', 'sched', j.sched);
+    if (j.buys && Object.keys(j.buys).length) write('PATCH', 'buys', j.buys);
     if (j.payments && Object.keys(j.payments).length) write('PATCH', 'payments', j.payments);
     toast('Backup importado ✓');
   } catch { toast('Arquivo de backup inválido'); }
@@ -1236,6 +1390,122 @@ addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = 
 new MutationObserver(() => { const b = $('#install-btn'); if (b && installEvt) b.classList.remove('hide'); }).observe($('#main'), { childList:true });
 // Ajustes no celular: botão de engrenagem no topo (no computador fica na barra lateral).
 $('#sync').insertAdjacentHTML('afterend', `<button class="icon-btn mob-only" data-tab="set" aria-label="Ajustes">${I.gear}</button>`);
+
+// ───────────────────────── Notificações ─────────────────────────
+// Android (app): lembretes agendados no próprio sistema, chegam com o app fechado.
+// Computador (app): o app fica na bandeja do relógio e avisa na hora.
+// Navegador: avisa enquanto o app estiver aberto.
+const LN = () => (window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform() && window.Capacitor.Plugins && window.Capacitor.Plugins.LocalNotifications) || null;
+const ELECTRON = /Electron/.test(navigator.userAgent);
+const NOTIF_KEY = 'fin_notif', SEEN_KEY = 'fin_notified';
+let notifOn = localStorage.getItem(NOTIF_KEY) === '1';
+const nCfg = () => ({ days:S.settings.nDays ?? 3, hour:S.settings.nHour ?? 9, due:S.settings.nDue !== false, buys:S.settings.nBuys !== false });
+const hashId = str => { let h = 7; for (const ch of str) h = (h * 31 + ch.charCodeAt(0)) | 0; return (Math.abs(h) % 2000000000) + 1; };
+const notifSupported = () => !!LN() || 'Notification' in window;
+
+async function enableNotif() {
+  try {
+    if (LN()) { const r = await LN().requestPermissions(); if (r.display !== 'granted') return toast('Permita as notificações nas configurações do Android.'); }
+    else if ('Notification' in window) { const r = await Notification.requestPermission(); if (r !== 'granted') return toast('Notificações bloqueadas. Libere nas configurações do navegador para este site.'); }
+    else return toast('Este navegador não mostra notificações.');
+  } catch { return toast('Não foi possível ativar as notificações.'); }
+  notifOn = true; localStorage.setItem(NOTIF_KEY, '1');
+  localStorage.setItem(SEEN_KEY, JSON.stringify(Object.fromEntries(reminderEvents().filter(e => e.at <= Date.now()).map(e => [e.key, Date.now()])))); // não avisar o que já passou
+  scheduleReminders(); render(); toast('Notificações ativadas neste aparelho ✓');
+}
+async function disableNotif() { notifOn = false; localStorage.removeItem(NOTIF_KEY); if (LN()) await cancelNative(); render(); toast('Notificações desativadas neste aparelho'); }
+
+async function showNotif(title, body, tag) {
+  if (!notifOn) return;
+  try {
+    if (LN()) { await LN().schedule({ notifications:[{ id:hashId((tag || title) + '#now'), title, body, smallIcon:'ic_stat_notify', iconColor:'#8B7BFF' }] }); return; }
+    if (!('Notification' in window) || Notification.permission !== 'granted') return;
+    if (!NATIVE && navigator.serviceWorker) {
+      const reg = await navigator.serviceWorker.getRegistration();
+      if (reg) { await reg.showNotification(title, { body, tag, icon:'icons/icon-192.png', badge:'icons/icon-192.png' }); return; }
+    }
+    const n = new Notification(title, { body, tag, icon:'icons/icon-192.png' });
+    n.onclick = () => { if (window.finDesktop) window.finDesktop.show(); window.focus(); };
+  } catch {}
+}
+
+// Lembretes: X dias antes, no dia e no dia seguinte (se ainda não foi pago), no horário escolhido.
+function reminderEvents() {
+  const { days, hour } = nCfg(), out = [], seen = new Set();
+  const at = (d, off) => { const x = pd(d); x.setDate(x.getDate() + off); x.setHours(hour, 0, 0, 0); return x.getTime(); };
+  for (const M of [addMonth(curYM(), -1), curYM(), addMonth(curYM(), 1), addMonth(curYM(), 2)]) for (const e of agenda(M)) {
+    if (e.paid || e.extra) continue;
+    const k = e.i.id + '|' + e.d; if (seen.has(k)) continue; seen.add(k);
+    const inc = e.i.s === 'receitas', amt = e.a ? ' · ' + money(e.a, e.i.cur) : '';
+    if (days > 0) out.push({ key:k + '|pre', at:at(e.d, -days), title:`${inc ? '💰' : '⏰'} ${e.i.n} ${inc ? 'cai' : 'vence'} em ${days} dia${days > 1 ? 's' : ''}`, body:`Dia ${dateBR(e.d)}${amt}` });
+    out.push({ key:k + '|day', at:at(e.d, 0), title:`${inc ? '💰' : '🔴'} ${e.i.n} ${inc ? 'cai' : 'vence'} hoje`, body:`${dateBR(e.d)}${amt}${inc ? '' : ' · abra o app para registrar o pagamento'}` });
+    if (!inc) out.push({ key:k + '|late', at:at(e.d, 1), title:`⚠️ ${e.i.n} está atrasado`, body:`Venceu em ${dateBR(e.d)}${amt}` });
+  }
+  return out;
+}
+let schedT;
+function scheduleReminders() { clearTimeout(schedT); schedT = setTimeout(doSchedule, 1500); }
+async function doSchedule() {
+  if (!LN()) return tickReminders();
+  if (!notifOn || !nCfg().due) return cancelNative();
+  const now = Date.now();
+  const future = reminderEvents().filter(e => e.at > now + 30000).sort((a, b) => a.at - b.at).slice(0, 60);
+  const sig = JSON.stringify(future.map(e => [e.key, e.at, e.title, e.body]));
+  if (sig === localStorage.getItem('fin_lnsig')) return;
+  try {
+    await cancelNative();
+    if (future.length) await LN().schedule({ notifications:future.map(e => ({ id:hashId(e.key), title:e.title, body:e.body, schedule:{ at:new Date(e.at), allowWhileIdle:true }, smallIcon:'ic_stat_notify', iconColor:'#8B7BFF' })) });
+    localStorage.setItem('fin_lnsig', sig);
+  } catch {}
+}
+async function cancelNative() {
+  try { const p = await LN().getPending(); if (p.notifications.length) await LN().cancel({ notifications:p.notifications.map(n => ({ id:n.id })) }); } catch {}
+  localStorage.removeItem('fin_lnsig');
+}
+function tickReminders() {
+  if (!notifOn || LN() || !nCfg().due || !auth) return;
+  let seen = {}; try { seen = JSON.parse(localStorage.getItem(SEEN_KEY) || '{}'); } catch {}
+  const now = Date.now();
+  for (const e of reminderEvents()) if (e.at <= now && now - e.at < 20 * 3600e3 && !seen[e.key]) { seen[e.key] = now; showNotif(e.title, e.body, e.key); }
+  for (const k in seen) if (now - seen[k] > 90 * 864e5) delete seen[k];
+  localStorage.setItem(SEEN_KEY, JSON.stringify(seen));
+}
+setInterval(tickReminders, 60000);
+
+// Aviso de compra: quando outro aparelho registra uma compra, este avisa na hora.
+let knownBuys = new Set(Object.keys(S.buys || {})), buysPrimed = knownBuys.size > 0;
+function checkNewBuys() {
+  const ids = Object.keys(S.buys || {});
+  if (!buysPrimed) { ids.forEach(x => knownBuys.add(x)); buysPrimed = true; return; }
+  for (const id of ids) {
+    if (knownBuys.has(id)) continue;
+    knownBuys.add(id);
+    const b = S.buys[id];
+    if (!b || b.dev === DEV_ID || !(b.ts > Date.now() - 48 * 3600e3) || !nCfg().buys) continue;
+    const it = S.items[b.i] || {}, rem = remaining({ id:b.i, ...it });
+    showNotif(`🛒 Compra no ${it.n || 'cartão'}: ${money(b.a, it.cur)}`,
+      `${b.desc ? b.desc + ' · ' : ''}${b.who ? b.who + ' · ' : ''}saldo ${money(rem, it.cur)}${+it.lim ? ' · disponível ' + money(it.lim - rem, it.cur) : ''}`, 'buy-' + id);
+  }
+}
+
+function notifCard() {
+  const c = nCfg();
+  const where = LN() ? 'Android: os lembretes chegam mesmo com o app fechado.'
+    : ELECTRON ? 'Computador: o app continua rodando perto do relógio (bandeja) quando você fecha a janela, para avisar na hora.'
+    : PLATFORM === 'ios' ? 'iPhone: os avisos aparecem enquanto o app estiver aberto. Para receber com o app fechado no iPhone é preciso um servidor de envio (veja o README).'
+    : 'Navegador: os avisos aparecem enquanto o app estiver aberto. Para receber com ele fechado, use o app de Android ou de computador.';
+  const opt = (n, v, l) => `<option value="${n}" ${+v === n ? 'selected' : ''}>${l}</option>`;
+  return `<div class="card"><h3>🔔 Notificações</h3>
+    ${!notifSupported() ? `<div class="muted" style="font-size:14px">${PLATFORM === 'ios' ? 'No iPhone, primeiro adicione o app à Tela de Início (Safari → Compartilhar) e abra por lá.' : 'Este navegador não mostra notificações.'}</div>` : `
+    <div class="set-row"><span>Neste aparelho</span><b style="font-size:13px">${notifOn ? '🟢 ativadas' : '⚪ desativadas'}</b></div>
+    <div class="btns" style="margin:6px 0 12px">${notifOn ? `<button class="btn" id="n-test">Testar</button><button class="btn danger" id="n-off">Desativar</button>` : `<button class="btn pri" id="n-on">Ativar notificações</button>`}</div>`}
+    <label class="tog"><span>Lembrar vencimentos</span><input type="checkbox" id="n-due" ${c.due ? 'checked' : ''}></label>
+    <div class="f2"><div class="f"><label>Avisar antes</label><select id="n-days">${[0, 1, 2, 3, 5, 7].map(n => opt(n, c.days, n ? `${n} dia${n > 1 ? 's' : ''} antes` : 'Só no dia')).join('')}</select></div>
+      <div class="f"><label>Horário</label><select id="n-hour">${Array.from({ length:17 }, (_, k) => k + 6).map(h => opt(h, c.hour, `${pad(h)}:00`)).join('')}</select></div></div>
+    <label class="tog"><span>Avisar cada compra no cartão (registrada em outro aparelho)</span><input type="checkbox" id="n-buys" ${c.buys ? 'checked' : ''}></label>
+    <small class="dim" style="display:block">${where}</small>
+  </div>`;
+}
 
 // ───────────────────────── Início ─────────────────────────
 function seed(onlyMissing) {
@@ -1259,7 +1529,7 @@ async function boot() {
       write('PATCH', 'settings', { seeded:true });
     }
   } catch { setSync('off'); }
-  startStreams(); flush();
+  startStreams(); flush(); scheduleReminders();
 }
 function ended(msg) { stopStreams(); saveAuth(null); showLogin(msg); }
 function showLogin(msg) {

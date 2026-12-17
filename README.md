@@ -13,6 +13,19 @@ Funciona no celular e no computador (pode ser instalado como app) e sincroniza e
 - Cada pagamento tem data e pode ter **foto do recibo**.
 - **Agenda**: todos os pagamentos com data, mês a mês.
 
+## Cartões: compras e pagamentos
+Em cada cartão (e parcelado) o app separa:
+**saldo inicial + compras (consumo) − pagamentos = saldo atual**, e mostra o limite usado e o disponível.
+Use 🛒 **Compra** para registrar o que usou do limite e **Pagamento** para o que pagou.
+
+## Notificações
+Ative em **Ajustes → Notificações** em cada aparelho. Avisa X dias antes do vencimento, no dia e no dia
+seguinte (se ainda não foi pago), no horário escolhido, e avisa cada compra registrada em outro aparelho.
+- **Android (app):** chegam mesmo com o app fechado.
+- **Computador (app):** o app fica perto do relógio (bandeja) e abre junto com o computador.
+- **Navegador / iPhone:** aparecem enquanto o app estiver aberto. Para o iPhone receber com o app fechado é
+  preciso um servidor de envio (Firebase Cloud Functions, plano Blaze) — ainda não configurado.
+
 ## Configuração (uma vez só, cerca de 5 minutos)
 O app guarda os dados num projeto Firebase **só dele** (grátis).
 
