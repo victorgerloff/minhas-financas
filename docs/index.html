@@ -223,6 +223,15 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 .tile .v2{font-size:12px;color:var(--tx2);font-weight:600}
 .split{display:flex;gap:8px;align-items:center;justify-content:space-between}
 .linkbtn{color:var(--ac);font-weight:700;font-size:13px}
+.due{width:44px;flex:none;border-radius:12px;text-align:center;padding:5px 0 4px;background:var(--s3);color:var(--tx2);line-height:1.05;border:1px solid transparent}
+.due b{display:block;font-size:17px;font-weight:800}
+.due small{display:block;font-size:10px;font-weight:800;text-transform:uppercase;letter-spacing:.04em;margin-top:1px}
+.due.soon{background:rgba(251,191,36,.18);color:var(--warn);border-color:rgba(251,191,36,.45)}
+.due.late{background:rgba(248,113,113,.18);color:var(--bad);border-color:rgba(248,113,113,.5)}
+.due.paid{background:rgba(52,211,153,.12);color:var(--ok)}
+.due.none{background:none;border:1px dashed var(--line2);color:var(--tx3)}
+.due.none b{font-size:13px;padding:4px 0}
+.sched .when-soon{color:var(--warn)}.sched .when-late{color:var(--bad)}
 </style>
 </head>
 <body>
@@ -387,31 +396,51 @@ const active = (i, M) => !i.c || i.c <= M;
 const remaining = (i, M) => Math.max(0, r2((+i.total || 0) - (isDebt(i) ? paidAll(i.id) : paidMonth(i.id, M))));
 const paidOf = (i, M) => isDebt(i) ? paidAll(i.id) : paidMonth(i.id, M);
 
+// Cores do vencimento: amarelo faltando até 3 dias; vermelho no dia do vencimento e depois.
+const SOON_DAYS = 3;
+const dueClass = (d, paid) => paid ? 'paid' : daysTo(d) <= 0 ? 'late' : daysTo(d) <= SOON_DAYS ? 'soon' : 'open';
+function dueStatus(d, inc) {
+  const n = daysTo(d);
+  if (n < 0) return { k:'late', t: inc ? `Atrasou ${-n}d` : `Atrasado ${-n}d` };
+  if (n === 0) return { k:'late', t: inc ? 'Cai hoje' : 'Vence hoje' };
+  if (n <= SOON_DAYS) return { k:'soon', t: `${inc ? 'Cai' : 'Vence'} em ${n}d` };
+  return { k:'open', t: `${inc ? 'Cai' : 'Vence'} ${dShort(d)}` };
+}
+// Próximo vencimento de uma conta: a próxima data programada (dívidas) ou o dia do vencimento no mês.
+function dueOf(i, M) {
+  if (!active(i, M)) return null;
+  if (isDebt(i)) {
+    if (+i.total && remaining(i) <= 0) return null;
+    const n = nextSched(i.id);
+    if (n) return { d:n.d, paid:false };
+    return i.due ? { d:dueDate(M, i.due), paid:paidMonth(i.id, M) > 0 } : null;
+  }
+  return i.due ? { d:dueDate(M, i.due), paid:status(i, M).k === 'paid' } : null;
+}
+function dueBadge(du) {
+  if (!du) return `<div class="due none" title="Sem data de vencimento"><b>—</b></div>`;
+  const [, m, d] = du.d.split('-');
+  return `<div class="due ${dueClass(du.d, du.paid)}" title="Vencimento ${dateBR(du.d)}"><b>${+d}</b><small>${MESES[+m - 1].slice(0, 3)}</small></div>`;
+}
+
 function status(i, M) {
   const inc = i.s === 'receitas', tot = +i.total || 0;
   if (!active(i, M)) return { k:'na', t:'—' };
   if (isDebt(i)) {
     if (!tot) return { k:'open', t:'Definir valor' };
     if (remaining(i) <= 0) return { k:'paid', t:'Quitado' };
-    const n = nextSched(i.id);
-    if (!n) return { k:'open', t:'Sem data' };
-    const d = daysTo(n.d);
-    if (d < 0) return { k:'late', t:`Atrasado ${dShort(n.d)}` };
-    if (d <= 5) return { k:'soon', t: d === 0 ? 'Vence hoje' : `Vence ${dShort(n.d)}` };
-    return { k:'open', t:`Próx. ${dShort(n.d)}` };
+    const du = dueOf(i, M);
+    if (!du) return { k:'open', t:'Sem data' };
+    if (du.paid) return { k:'paid', t:'Pago no mês' };
+    return dueStatus(du.d, false);
   }
   const ps = paidMonth(i.id, M);
   if (ps > 0 && (tot === 0 || ps >= tot - 0.005)) return { k:'paid', t: inc ? 'Recebido' : 'Pago' };
-  const now = curYM(), partial = ps > 0;
-  if (M < now && (tot > 0 || partial)) return { k:'late', t: inc ? 'Não recebido' : 'Atrasado' };
-  if (M === now && i.due) {
-    const d = daysTo(dueDate(M, i.due));
-    if (d < 0 && tot > 0) return { k:'late', t: inc ? `Atrasou ${-d}d` : `Atrasado ${-d}d` };
-    if (d === 0) return { k:'soon', t: inc ? 'Cai hoje' : 'Vence hoje' };
-    if (d > 0 && d <= 5) return { k:'soon', t:`${inc ? 'Cai' : 'Vence'} ${dShort(dueDate(M, i.due))}` };
-  }
-  if (partial) return { k:'partial', t:'Parcial' };
-  return { k:'open', t: !tot ? 'Definir valor' : inc ? 'A receber' : (i.due ? `Vence ${dShort(dueDate(M, i.due))}` : 'Em aberto') };
+  if (!tot && !ps) return { k:'open', t:'Definir valor' };
+  if (i.due) { const st = dueStatus(dueDate(M, i.due), inc); if (st.k !== 'open' || !ps) return st; }
+  else if (M < curYM()) return { k:'late', t: inc ? 'Não recebido' : 'Atrasado' };
+  if (ps > 0) return { k:'partial', t:'Parcial' };
+  return { k:'open', t: inc ? 'A receber' : 'Em aberto' };
 }
 
 // Tudo que tem data num mês: pagamentos programados das dívidas, vencimentos das contas mensais
@@ -425,15 +454,25 @@ function agenda(M) {
     const p = schedPaid(s) ? S.payments[s.p] : null;
     out.push({ d:s.d, i:{ id:s.i, ...i }, a:+s.a || 0, sid:s.id, paid:!!p, pdate:p && p.d });
   }
+  const dueIds = new Set();
   for (const i of items()) {
-    if (isDebt(i) || !i.due || !active(i, M)) continue;
+    if (!i.due || !active(i, M)) continue;
+    if (isDebt(i)) {
+      if (schedOf(i.id).some(x => x.d.slice(0, 7) === M)) continue;
+      const ps = paidMonth(i.id, M);
+      if (+i.total && remaining(i) <= 0 && !ps) continue;
+      const lastP = paysOf(i.id, M).sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
+      dueIds.add(i.id);
+      out.push({ d:dueDate(M, i.due), i, a:ps, paid:ps > 0, pdate:lastP && lastP.d });
+      continue;
+    }
     const tot = +i.total || 0, ps = paidMonth(i.id, M);
     if (!tot && !ps) continue;
     const lastP = paysOf(i.id, M).sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
     out.push({ d:dueDate(M, i.due), i, a:tot || ps, paid:ps > 0 && ps >= tot - 0.005, part:ps > 0 && ps < tot - 0.005, pdate:lastP && lastP.d });
   }
   for (const p of pays()) {
-    const i = S.items[p.i]; if (!i || !isDebt(i) || linked.has(p.id) || (p.d || '').slice(0, 7) !== M) continue;
+    const i = S.items[p.i]; if (!i || !isDebt(i) || linked.has(p.id) || dueIds.has(p.i) || (p.d || '').slice(0, 7) !== M) continue;
     out.push({ d:p.d, i:{ id:p.i, ...i }, a:+p.a, paid:true, pdate:p.d, extra:true });
   }
   return out.sort((a, b) => a.d.localeCompare(b.d) || a.i.n.localeCompare(b.i.n));
@@ -636,14 +675,13 @@ function viewHome() {
 
 // Linha de pagamento com data (agenda / próximos).
 function agRow(e) {
-  const late = !e.paid && e.d < today();
-  const pill = e.paid ? `<span class="pill paid">Pago ${e.pdate ? dShort(e.pdate) : ''}</span>`
-    : late ? `<span class="pill late">${e.i.s === 'receitas' ? 'Não recebido' : 'Atrasado'}</span>` : daysTo(e.d) <= 5 ? `<span class="pill soon">${rel(e.d)}</span>` : `<span class="pill">${rel(e.d)}</span>`;
-  const inc = e.i.s === 'receitas';
+  const inc = e.i.s === 'receitas', st = e.paid ? null : dueStatus(e.d, inc);
+  const pill = e.paid ? `<span class="pill paid">${inc ? 'Recebido' : 'Pago'} ${e.pdate ? dShort(e.pdate) : ''}</span>` : `<span class="pill ${st.k}">${esc(st.t)}</span>`;
   return `<div class="row ${e.paid ? 'paidrow' : ''}" data-open="${e.i.id}" role="button" tabindex="0">
     <button class="chk ${e.paid ? 'paid' : e.part ? 'partial' : ''}" ${e.paid ? '' : e.sid ? `data-paysched="${e.sid}"` : `data-toggle="${e.i.id}"`} aria-label="Marcar como pago">${I.check}</button>
+    ${dueBadge({ d:e.d, paid:e.paid })}
     <div class="mid"><div class="nm">${esc(e.i.n)}</div><div class="sub">${esc(dLong(e.d))}${e.extra ? ' · pagamento extra' : ''}${e.sid ? ' · programado' : ''}</div></div>
-    <div class="rt"><div class="amt num" style="${inc ? 'color:var(--ok)' : ''}">${money(e.a, e.i.cur)}</div>${pill}</div>
+    <div class="rt"><div class="amt num" style="${inc ? 'color:var(--ok)' : ''}">${e.a ? money(e.a, e.i.cur) : '<span class="dim">—</span>'}</div>${pill}</div>
   </div>`;
 }
 
@@ -653,12 +691,12 @@ function rowHTML(i) {
   const subs = [];
   if (tot) subs.push(`${isDebt(i) ? 'total' : 'mês'} ${money(tot, i.cur)}`);
   if (paid) subs.push(`pago ${money(paid, i.cur)}`);
-  if (!isDebt(i) && i.due) subs.push(`dia ${i.due}`);
   if (i.o && i.o !== 'Casal') subs.push(i.o);
   if (!subs.length) subs.push(s.n);
   const pct = tot ? Math.min(100, Math.round(Math.min(paid, tot) / tot * 100)) : 0;
   return `<div class="row ${st.k === 'paid' ? 'paidrow' : ''}" data-open="${i.id}" role="button" tabindex="0">
     <button class="chk ${st.k === 'paid' ? 'paid' : st.k === 'partial' || (isDebt(i) && paid > 0 && rem > 0) ? 'partial' : ''}" data-toggle="${i.id}" aria-label="Pagar">${I.check}</button>
+    ${dueBadge(dueOf(i, month))}
     <div class="mid"><div class="nm">${esc(i.n)}</div><div class="sub">${esc(subs.join(' · '))}</div>
       ${tot ? `<div class="mini-bar"><i style="width:${pct}%;background:var(--ok)"></i></div>` : ''}</div>
     <div class="rt"><div class="amt num">${tot ? money(rem, i.cur) : '<span class="dim">—</span>'}</div><span class="pill ${st.k}">${esc(st.t)}</span></div>
@@ -813,7 +851,7 @@ function detailHTML(i) {
   const kv = [];
   if (i.s === 'cartoes') { kv.push(['Limite', +i.lim ? money(i.lim, i.cur) : '—']); kv.push(['Disponível', +i.lim ? money(Math.max(0, i.lim - rem), i.cur) : '—']); }
   if (debt && +i.apr) kv.push(['Juros (APR)', `${i.apr}%`]);
-  if (!debt) kv.push([inc ? 'Cai no dia' : 'Vencimento', i.due ? `dia ${i.due}` : '—']);
+  kv.push([inc ? 'Cai no dia' : debt ? 'Vencimento da fatura' : 'Vencimento', i.due ? `dia ${i.due}` : '—']);
   kv.push(['Responsável', i.o || '—']);
   let h = `<div class="sh-head"><div class="avatar" style="background:${s.c}22;color:${s.c}">${s.ic}</div>
       <div class="t"><h2>${esc(i.n)}</h2><small>${s.n} · ${i.cur === 'BRL' ? 'em reais' : 'em dólar'}${i.auto ? ' · débito automático' : ''}</small></div>
@@ -836,10 +874,10 @@ function detailHTML(i) {
     h += `<h3 style="font-size:13px;color:var(--tx3);text-transform:uppercase;letter-spacing:.06em;margin:4px 0 4px;display:flex;justify-content:space-between">Datas de pagamento <span>${sc.length - open.length}/${sc.length}</span></h3>`;
     if (sc.length) {
       h += sc.map(x => {
-        const p = schedPaid(x) ? S.payments[x.p] : null, late = !p && x.d < today();
+        const p = schedPaid(x) ? S.payments[x.p] : null, late = !p && daysTo(x.d) <= 0, soon = !p && !late && daysTo(x.d) <= SOON_DAYS;
         return `<div class="sched">
           <button class="chk ${p ? 'paid' : ''}" ${p ? '' : `data-paysched="${x.id}"`} aria-label="Pagar">${I.check}</button>
-          <div class="m"><b>${esc(dLong(x.d))}</b><small>${p ? `pago em ${dateBR(p.d)}` : late ? `<span style="color:var(--bad)">atrasado · ${rel(x.d)}</span>` : rel(x.d)}</small></div>
+          <div class="m"><b>${esc(dLong(x.d))}</b><small>${p ? `pago em ${dateBR(p.d)}` : late ? `<span class="when-late">${daysTo(x.d) === 0 ? 'vence hoje' : 'atrasado · ' + rel(x.d)}</span>` : soon ? `<span class="when-soon">${rel(x.d)}</span>` : rel(x.d)}</small></div>
           <b class="num">${money(x.a, i.cur)}</b>
           <button class="icon-btn" data-delsched="${x.id}" style="width:32px;height:32px;background:none" aria-label="Apagar data">${I.trash}</button></div>`;
       }).join('');
@@ -871,7 +909,7 @@ function editHTML({ id, sect: preset }) {
     <div class="f2"><div class="f"><label id="tot-l">Valor total</label><input name="total" inputmode="decimal" value="${numIn(i.total)}" placeholder="0,00"></div>
       <div class="f"><label>Moeda</label><select name="cur"><option value="USD" ${i.cur !== 'BRL' ? 'selected' : ''}>US$ dólar</option><option value="BRL" ${i.cur === 'BRL' ? 'selected' : ''}>R$ real</option></select></div></div>
     <div class="dim" id="tot-h" style="font-size:12px;margin:-4px 2px 12px"></div>
-    <div class="f" data-show="monthly"><label id="due-l">Dia do vencimento (todo mês)</label><input name="due" type="number" min="1" max="31" inputmode="numeric" value="${esc(i.due || '')}" placeholder="1–31"></div>
+    <div class="f"><label id="due-l">Dia do vencimento (todo mês)</label><input name="due" type="number" min="1" max="31" inputmode="numeric" value="${esc(i.due || '')}" placeholder="1–31"></div>
     <div class="f2" data-show="debt">
       <div class="f" data-show="card"><label>Limite</label><input name="lim" inputmode="decimal" value="${numIn(i.lim)}" placeholder="0,00"></div>
       <div class="f"><label>Juros APR %</label><input name="apr" inputmode="decimal" value="${numIn(i.apr)}" placeholder="0"></div></div>
@@ -891,7 +929,7 @@ function bindEdit(sh) {
       el.classList.toggle('hide', !(w === 'debt' ? debt : w === 'card' ? s === 'cartoes' : !debt));
     });
     sh.ov.querySelector('#tot-l').textContent = s === 'receitas' ? 'Valor a receber (mês)' : debt ? 'Valor total da dívida' : 'Valor do mês';
-    sh.ov.querySelector('#due-l').textContent = s === 'receitas' ? 'Dia que cai (todo mês)' : 'Dia do vencimento (todo mês)';
+    sh.ov.querySelector('#due-l').textContent = s === 'receitas' ? 'Dia que cai (todo mês)' : debt ? 'Dia do vencimento da fatura/parcela (todo mês)' : 'Dia do vencimento (todo mês)';
     const cur = f.cur.value;
     sh.ov.querySelector('#tot-h').innerHTML = debt
       ? (paid ? `Já pago: <b>${money(paid, cur)}</b> · falta: <b>${money(Math.max(0, parseMoney(f.total.value) - paid), cur)}</b>. O valor total inclui o que já foi pago.` : 'Cada pagamento registrado diminui este valor automaticamente.')
@@ -904,7 +942,7 @@ function bindEdit(sh) {
     const nid = id || uid(), old = id ? S.items[id] : {}, s = f.s.value, debt = DEBT.has(s);
     const d = {
       n:f.n.value.trim(), s, o:f.o.value, cur:f.cur.value, total:parseMoney(f.total.value),
-      due:!debt ? (Math.min(31, Math.max(0, parseInt(f.due.value) || 0)) || null) : null,
+      due:Math.min(31, Math.max(0, parseInt(f.due.value) || 0)) || null,
       lim:s === 'cartoes' ? parseMoney(f.lim.value) : null, apr:debt ? parseMoney(f.apr.value) : null,
       auto:f.auto.checked || null, note:f.note.value.trim() || null, c:old.c || curYM(), ord:old.ord || null,
     };
