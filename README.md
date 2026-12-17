@@ -52,7 +52,7 @@ Os apps são gerados automaticamente pelo GitHub (aba **Actions → Gerar apps**
 
 Link direto: `https://github.com/<usuário>/minhas-financas/releases/latest`
 
-**Para gerar uma versão nova:** Actions → *Gerar apps* → *Run workflow* (ou envie uma tag `v1.0.1`).
+**Versões novas são geradas sozinhas** a cada atualização do app no branch `main` (ou em Actions → *Gerar apps* → *Run workflow*).
 
 Por que o iPhone fica de fora: a Apple só deixa instalar apps pela App Store/TestFlight, o que exige a
 conta de desenvolvedor paga (US$ 99/ano). Pelo Safari o app abre em tela cheia, com ícone, igual a um app.

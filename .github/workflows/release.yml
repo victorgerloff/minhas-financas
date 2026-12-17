@@ -1,11 +1,18 @@
 # Gera os apps (Android, Windows, Mac) e publica na página de downloads (Releases).
-# Roda quando uma tag v* é enviada (ex.: v1.0.1) ou manualmente em Actions → "Gerar apps" → Run workflow.
+# Roda a cada atualização do app no branch main, quando uma tag v* é enviada,
+# ou manualmente em Actions → "Gerar apps" → Run workflow.
 name: Gerar apps
 
 on:
   push:
+    branches: [main]
+    paths: ['docs/**', 'android/**', 'electron/**', 'package.json', 'package-lock.json', 'capacitor.config.json', '.github/workflows/release.yml']
     tags: ['v*']
   workflow_dispatch:
+
+concurrency:
+  group: release
+  cancel-in-progress: false
 
 permissions:
   contents: write
