@@ -275,7 +275,11 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 // ───────────────────────── Configuração ─────────────────────────
 const CFG = window.FIN_CONFIG || {};
 let FB = (CFG.databaseURL || localStorage.getItem('fin_url') || '').replace(/\/+$/, '');
+const REL = CFG.releases || 'https://github.com/victorgerloff/minhas-financas/releases/latest';
 let KEY = CFG.apiKey || localStorage.getItem('fin_key') || '';
+// Rodando dentro do app instalado (Android ou computador) em vez do navegador?
+const NATIVE = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) || location.protocol === 'file:' || /Electron/.test(navigator.userAgent);
+const PLATFORM = /Android/i.test(navigator.userAgent) ? 'android' : /iPhone|iPad|iPod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : /Mac/i.test(navigator.platform) ? 'mac' : /Win/i.test(navigator.platform) ? 'win' : 'other';
 const AUTH_KEY = 'fin_auth', CACHE_KEY = 'fin_cache', QUEUE_KEY = 'fin_queue';
 
 const SECTIONS = [
@@ -736,14 +740,7 @@ function histHTML(p, showItem) {
 
 function viewSet() {
   return `<div class="grid2"><div>
-  <div class="card"><h3>Instalar no celular e no computador</h3>
-    <ol class="steps">
-      <li><b>iPhone (Safari):</b> Compartilhar → “Adicionar à Tela de Início”.</li>
-      <li><b>Android (Chrome):</b> menu ⋮ → “Instalar app”.</li>
-      <li><b>Computador (Chrome/Edge):</b> ícone de instalar na barra de endereço.</li>
-    </ol>
-    <button class="btn pri hide" id="install-btn" style="width:100%;margin-top:12px">Instalar agora</button>
-  </div>
+  ${downloadCard()}
   <div class="card"><h3>Como os valores funcionam</h3>
     <ol class="steps" style="list-style:none;padding:0">
       <li>💳 <b>Dívidas</b> (cartões, parcelados, empréstimos): você coloca o <b>valor total</b>; cada pagamento diminui o “falta pagar”. Use <b>Programar datas</b> para marcar quando cada pagamento será feito.</li>
@@ -762,6 +759,21 @@ function viewSet() {
     <button class="btn" id="reseed" style="width:100%">Restaurar contas da lista inicial que faltam</button>
     <small class="dim" style="display:block;margin-top:8px">O backup guarda contas, datas e pagamentos (sem as fotos).</small>
   </div></div></div>`;
+}
+
+function downloadCard() {
+  if (NATIVE) return `<div class="card"><h3>App instalado</h3><div class="muted" style="font-size:14px">Você está usando o app ${PLATFORM === 'android' ? 'para Android' : 'para computador'}. Para atualizar, baixe a versão nova em <a href="${esc(REL)}" target="_blank" rel="noopener" class="linkbtn">${esc(REL.replace(/^https:\/\//, ''))}</a> e instale por cima — seus dados continuam no banco.</div></div>`;
+  const dl = f => REL.replace(/\/latest\/?$/, '/latest/download/') + f;
+  const b = (os, label, sub, file, ic) => `<a class="row" href="${esc(dl(file))}" style="text-decoration:none;color:inherit;${PLATFORM === os ? 'border-color:rgba(139,123,255,.5)' : ''}">
+      <span class="avatar" style="background:var(--s3)">${ic}</span><div class="mid"><div class="nm">${label}${PLATFORM === os ? ' <span class="pill paid">seu aparelho</span>' : ''}</div><div class="sub">${sub}</div></div>${I.dl.replace('<svg', '<svg width="20" height="20"')}</a>`;
+  return `<div class="card"><h3>Baixar o app</h3>
+    ${b('android', 'Android', 'Arquivo .apk — abra e toque em Instalar', 'MinhasFinancas-Android.apk', '🤖')}
+    ${b('win', 'Windows', 'Instalador .exe', 'MinhasFinancas-Windows.exe', '🪟')}
+    ${b('mac', 'Mac', 'Arquivo .dmg — 1ª vez: clique com o botão direito → Abrir', 'MinhasFinancas-Mac.dmg', '🍎')}
+    <div class="row" style="cursor:default;${PLATFORM === 'ios' ? 'border-color:rgba(139,123,255,.5)' : ''}"><span class="avatar" style="background:var(--s3)">📱</span><div class="mid"><div class="nm">iPhone</div><div class="sub" style="white-space:normal">No Safari: Compartilhar → “Adicionar à Tela de Início”. Abre em tela cheia, como app.</div></div></div>
+    <button class="btn pri hide" id="install-btn" style="width:100%;margin-top:6px">Instalar direto do navegador</button>
+    <a href="${esc(REL)}" target="_blank" rel="noopener" class="linkbtn" style="display:block;margin-top:10px">Todas as versões →</a>
+  </div>`;
 }
 
 // ───────────────────────── Janelas (sheets) ─────────────────────────
@@ -1256,7 +1268,7 @@ async function doLogin() {
 $('#l-btn').addEventListener('click', doLogin);
 $('#login').addEventListener('keydown', e => { if (e.key === 'Enter') doLogin(); });
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!NATIVE && 'serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 if (auth && FB && KEY) boot(); else { render(); showLogin(); }
 </script>
 </body>

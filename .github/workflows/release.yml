@@ -1,0 +1,105 @@
+# Gera os apps (Android, Windows, Mac) e publica na página de downloads (Releases).
+# Roda quando uma tag v* é enviada (ex.: v1.0.1) ou manualmente em Actions → "Gerar apps" → Run workflow.
+name: Gerar apps
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      tag: ${{ steps.v.outputs.tag }}
+      name: ${{ steps.v.outputs.name }}
+    steps:
+      - id: v
+        run: |
+          if [ "${GITHUB_REF_TYPE}" = "tag" ]; then TAG="${GITHUB_REF_NAME}"; else TAG="v1.0.${GITHUB_RUN_NUMBER}"; fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+          echo "name=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  android:
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - run: npx cap sync android
+      - name: Chave de assinatura
+        env:
+          KS: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KS" ]; then
+            echo "$KS" | base64 -d > "$RUNNER_TEMP/release.jks"
+            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+          fi
+      - name: Gerar APK
+        working-directory: android
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: ${{ needs.version.outputs.name }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          chmod +x gradlew
+          if [ -n "$ANDROID_KEYSTORE_PATH" ]; then
+            ./gradlew --no-daemon assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk ../MinhasFinancas-Android.apk
+          else
+            echo "::warning::Sem chave de assinatura nos segredos: gerando APK de teste (debug)."
+            ./gradlew --no-daemon assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk ../MinhasFinancas-Android.apk
+          fi
+      - uses: actions/upload-artifact@v4
+        with: { name: android, path: MinhasFinancas-Android.apk }
+
+  desktop:
+    needs: version
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, cmd: 'dist:win', file: 'dist/MinhasFinancas-Windows.exe', name: windows }
+          - { os: macos-latest, cmd: 'dist:mac', file: 'dist/MinhasFinancas-Mac.dmg', name: mac }
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm version ${{ needs.version.outputs.name }} --no-git-tag-version --allow-same-version
+      - run: npm run ${{ matrix.cmd }}
+        env:
+          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+      - uses: actions/upload-artifact@v4
+        with: { name: '${{ matrix.name }}', path: '${{ matrix.file }}' }
+
+  publish:
+    needs: [version, android, desktop]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with: { path: out, merge-multiple: true }
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: Minhas Finanças ${{ needs.version.outputs.name }}
+          make_latest: true
+          files: out/*
+          body: |
+            **Baixe o app do seu aparelho:**
+            - 🤖 **Android:** `MinhasFinancas-Android.apk` — abra o arquivo no celular e toque em *Instalar* (permita "instalar apps desconhecidos" se o Android pedir).
+            - 🪟 **Windows:** `MinhasFinancas-Windows.exe` — se aparecer "O Windows protegeu o computador", clique em *Mais informações → Executar assim mesmo*.
+            - 🍎 **Mac:** `MinhasFinancas-Mac.dmg` — arraste para Aplicativos; na 1ª vez, clique com o botão direito no app → *Abrir*.
+            - 📱 **iPhone:** abra o site do app no Safari → Compartilhar → *Adicionar à Tela de Início*.
+
+            Para atualizar, instale a versão nova por cima. Os dados ficam no banco e não se perdem.

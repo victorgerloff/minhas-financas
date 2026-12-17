@@ -1,0 +1,33 @@
+{
+  "name": "minhas-financas",
+  "productName": "Minhas Finanças",
+  "version": "1.0.0",
+  "description": "Dívidas, contas, assinaturas e recibos, sincronizados entre celular e computador.",
+  "private": true,
+  "main": "electron/main.js",
+  "scripts": {
+    "desktop": "electron .",
+    "dist:win": "electron-builder --win --publish never",
+    "dist:mac": "electron-builder --mac --publish never",
+    "android:sync": "cap sync android"
+  },
+  "dependencies": {
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^9.2.0",
+    "electron": "^45.8.1",
+    "electron-builder": "^26.18.0"
+  },
+  "build": {
+    "appId": "app.minhasfinancas",
+    "productName": "Minhas Finanças",
+    "files": ["electron/**", "docs/**", "package.json"],
+    "directories": { "output": "dist", "buildResources": "build" },
+    "win": { "target": [{ "target": "nsis", "arch": ["x64"] }], "icon": "build/icon.png", "artifactName": "MinhasFinancas-Windows.${ext}" },
+    "nsis": { "oneClick": true, "perMachine": false, "createDesktopShortcut": true, "shortcutName": "Minhas Finanças" },
+    "mac": { "target": [{ "target": "dmg", "arch": ["universal"] }], "icon": "build/icon.png", "category": "public.app-category.finance", "artifactName": "MinhasFinancas-Mac.${ext}", "identity": "-" },
+    "dmg": { "title": "Minhas Finanças" }
+  }
+}

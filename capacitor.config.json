@@ -1,0 +1,9 @@
+{
+  "appId": "app.minhasfinancas",
+  "appName": "Minhas Finanças",
+  "webDir": "docs",
+  "backgroundColor": "#0a0c11",
+  "plugins": {
+    "SystemBars": { "insetsHandling": "native", "initialViewportFitValueHint": "cover", "style": "DARK" }
+  }
+}

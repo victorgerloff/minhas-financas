@@ -24,13 +24,13 @@ O app guarda os dados num projeto Firebase **só dele** (grátis).
 5. Copie:
    - o **endereço do banco**, mostrado no topo do Realtime Database (`https://….firebaseio.com`);
    - a **chave Web API**: ⚙️ Configurações do projeto → Geral → registre um app da Web (`</>`) e copie o `apiKey`.
-6. Coloque os dois em `config.js` (ou digite na tela de entrada na primeira vez).
+6. Coloque os dois em `docs/config.js` (ou digite na tela de entrada na primeira vez).
 7. Abra o app → **Primeira vez? Criar conta** → crie seu login. Use esse mesmo login no celular e no computador.
 8. (Opcional, mais seguro) Depois de criar sua conta: Authentication → Configurações → **Ações do usuário** →
    desmarque **Ativar criação de contas**, para ninguém mais criar login no seu projeto.
 
 ## Publicar o app (para instalar)
-- **GitHub Pages**: Settings → Pages → Branch `main`, pasta `/ (root)`. O app fica em
+- **GitHub Pages**: Settings → Pages → Branch `main`, pasta `/docs`. O app fica em
   `https://<seu-usuario>.github.io/<repositório>/`. (Em repositório privado, o Pages exige plano pago do GitHub.)
 - Ou **Firebase Hosting** no mesmo projeto do Firebase.
 
@@ -39,8 +39,38 @@ Depois, abra o endereço:
 - **Android (Chrome):** menu ⋮ → "Instalar app".
 - **Computador (Chrome/Edge):** ícone de instalar na barra de endereço.
 
+## Apps para baixar (Android, Windows, Mac)
+Os apps são gerados automaticamente pelo GitHub (aba **Actions → Gerar apps**) e ficam na página
+**Releases** do repositório, sempre com o mesmo link para a última versão:
+
+| Aparelho | Arquivo |
+|---|---|
+| Android | `MinhasFinancas-Android.apk` |
+| Windows | `MinhasFinancas-Windows.exe` |
+| Mac | `MinhasFinancas-Mac.dmg` |
+| iPhone | sem arquivo: Safari → Compartilhar → "Adicionar à Tela de Início" |
+
+Link direto: `https://github.com/<usuário>/minhas-financas/releases/latest`
+
+**Para gerar uma versão nova:** Actions → *Gerar apps* → *Run workflow* (ou envie uma tag `v1.0.1`).
+
+Por que o iPhone fica de fora: a Apple só deixa instalar apps pela App Store/TestFlight, o que exige a
+conta de desenvolvedor paga (US$ 99/ano). Pelo Safari o app abre em tela cheia, com ícone, igual a um app.
+
+Avisos normais na 1ª instalação (os apps não são assinados por uma loja):
+- Android: permitir "instalar apps desconhecidos" para o navegador/arquivos.
+- Windows: "O Windows protegeu o computador" → *Mais informações* → *Executar assim mesmo*.
+- Mac: clique com o botão direito no app → *Abrir* (ou Ajustes do Sistema → Privacidade e Segurança → *Abrir mesmo assim*).
+
+**Assinatura do Android:** o APK é assinado com uma chave guardada nos segredos do repositório
+(`ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`).
+Sem esses segredos, o GitHub gera um APK de teste que não atualiza por cima do anterior.
+
 ## Arquivos
-- `index.html`: o app inteiro (HTML, CSS e JavaScript, sem build).
-- `config.js`: endereço do banco e chave Web API do Firebase.
+- `docs/`: o app (HTML, CSS e JavaScript, sem build). É o mesmo código no site, no Android e no computador.
+  - `docs/config.js`: endereço do banco, chave Web API do Firebase e link de downloads.
+- `android/`: projeto Android (Capacitor) que empacota `docs/` num APK.
+- `electron/`: janela do app para Windows e Mac (Electron).
+- `.github/workflows/release.yml`: gera os apps e publica em Releases.
 - `database.rules.json`: regras de segurança do banco.
-- `manifest.json`, `sw.js`, `icons/`: instalação e funcionamento offline.
+- `scripts/icons.py`: gera todos os ícones.

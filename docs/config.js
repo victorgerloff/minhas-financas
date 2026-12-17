@@ -5,5 +5,7 @@
 // Se ficarem vazios, o app pede os dois na primeira vez que abrir.
 window.FIN_CONFIG = {
   databaseURL: '', // ex.: https://minhas-financas-xxxx-default-rtdb.firebaseio.com
-  apiKey: ''       // ex.: AIzaSy...
+  apiKey: '',      // ex.: AIzaSy...
+  // Página de downloads dos apps (Android, Windows, Mac), gerados automaticamente pelo GitHub.
+  releases: 'https://github.com/victorgerloff/minhas-financas/releases/latest'
 };
