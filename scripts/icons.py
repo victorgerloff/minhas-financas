@@ -1,24 +1,16 @@
-# Gera os ícones do app (web, Android e computador) a partir do mesmo desenho.
+# Gera os ícones do app (web, Android e computador) a partir da foto scripts/logo-foto.jpg.
 # Uso: python3 scripts/icons.py
-from PIL import Image, ImageDraw
 import os, glob
+from PIL import Image, ImageDraw
 
-def art(S, glyph=0.46, bg=True):
-    im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
-    if bg:
-        px = im.load(); a = (139, 123, 255); b = (56, 189, 248)
-        for y in range(S):
-            for x in range(S):
-                t = (x + y) / (2 * S)
-                px[x, y] = tuple(int(a[i] * (1 - t) + b[i] * t) for i in range(3)) + (255,)
-    d = ImageDraw.Draw(im); k = glyph / 0.46
-    w = S * glyph; h = S * 0.34 * k; cx = S / 2; cy = S / 2 + S * 0.02 * k
-    x0, y0, x1, y1 = cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2
-    d.rounded_rectangle([x0, y0 - S * .07 * k, x1 - S * .06 * k, y0 + S * .05 * k], radius=S * .03 * k, fill='white')
-    d.rounded_rectangle([x0, y0, x1, y1], radius=S * .05 * k, fill='white')
-    d.rounded_rectangle([x1 - S * .14 * k, cy - S * .055 * k, x1 + S * .01 * k, cy + S * .055 * k], radius=S * .03 * k, fill=(109, 93, 252))
-    d.ellipse([x1 - S * .095 * k, cy - S * .018 * k, x1 - S * .059 * k, cy + S * .018 * k], fill='white')
-    return im
+FOTO = Image.open(os.path.join(os.path.dirname(__file__), 'logo-foto.jpg')).convert('RGBA')
+CX, CY, LADO = 830, 1100, 940  # centro e tamanho do recorte (rostos e o Snoopy ampliados)
+
+def art(S, glyph=None, bg=True):
+    # glyph=.30 -> ícone adaptativo do Android: recorte mais aberto, o sistema corta as bordas
+    lado = LADO * (1.5 if glyph else 1)
+    x0 = min(max(CX - lado / 2, 0), FOTO.width - lado); y0 = min(max(CY - lado / 2, 0), FOTO.height - lado)
+    return FOTO.crop((int(x0), int(y0), int(x0 + lado), int(y0 + lado))).resize((S, S), Image.LANCZOS)
 
 def save(im, n, path, round_=False, radius=None):
     im = im.resize((n, n), Image.LANCZOS)
