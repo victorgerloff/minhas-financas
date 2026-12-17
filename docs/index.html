@@ -241,6 +241,7 @@ main{padding:16px;max-width:1100px;margin:0 auto}
     <div class="err" id="l-err"></div>
     <button class="btn pri" style="width:100%" id="l-btn">Entrar</button>
     <button class="btn" style="width:100%;margin-top:10px;background:none;border:0;color:var(--tx2)" id="l-mode">Primeira vez? Criar conta</button>
+    <button class="btn" style="width:100%;margin-top:2px;background:none;border:0;color:var(--tx3);height:36px;font-weight:600" id="l-forgot">Esqueci minha senha</button>
   </div>
 </div>
 
@@ -1238,6 +1239,21 @@ function setMode(su) {
   $('#l-pw').autocomplete = su ? 'new-password' : 'current-password';
 }
 $('#l-mode').addEventListener('click', () => setMode(!signupMode));
+// Esqueci a senha: o Firebase manda um e-mail com um link para criar uma senha nova.
+$('#l-forgot').addEventListener('click', async () => {
+  const err = $('#l-err'), email = $('#l-email').value.trim();
+  if (!email) { err.textContent = 'Digite seu e-mail acima e toque de novo em “Esqueci minha senha”.'; $('#l-email').focus(); return; }
+  if (!KEY) { $('#cfg-f').classList.remove('hide'); err.textContent = 'Informe a chave Web API do Firebase.'; return; }
+  try {
+    await post(`https://identitytoolkit.googleapis.com/v1/accounts:sendOobCode?key=${KEY}`, { requestType:'PASSWORD_RESET', email });
+    err.style.color = 'var(--ok)'; err.textContent = `Enviamos um link para ${email}. Abra o e-mail (veja também o spam), crie a senha nova e volte aqui para entrar.`;
+    setTimeout(() => { err.style.color = ''; }, 15000);
+  } catch (e) {
+    const c = String(e.code || e.message || '');
+    err.textContent = /EMAIL_NOT_FOUND/.test(c) ? 'Não existe conta com este e-mail. Toque em “Primeira vez? Criar conta”.'
+      : /Failed|NetworkError|Load failed/.test(c) ? 'Sem conexão. Verifique a internet.' : 'Não foi possível enviar: ' + c;
+  }
+});
 async function doLogin() {
   const err = $('#l-err'), btn = $('#l-btn');
   const u = $('#l-url').value.trim().replace(/\/+$/, ''), k = $('#l-key').value.trim();
