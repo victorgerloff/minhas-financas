@@ -1587,6 +1587,7 @@ async function doLogin() {
       : /API_KEY|API key/i.test(c) ? 'Chave Web API inválida.'
       : /TOO_MANY/.test(c) ? 'Muitas tentativas. Espere alguns minutos.'
       : /Failed|NetworkError|Load failed/.test(c) ? 'Sem conexão. Verifique a internet.' : 'Não foi possível entrar: ' + c;
+    if (c) err.textContent += ' (código: ' + c.split(':')[0].slice(0, 60) + ')';
   } finally { btn.disabled = false; btn.textContent = signupMode ? 'Criar conta' : 'Entrar'; }
 }
 $('#l-btn').addEventListener('click', doLogin);
