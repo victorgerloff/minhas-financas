@@ -13,7 +13,7 @@ let win, tray, quitting = false;
 function createWindow() {
   win = new BrowserWindow({
     width: 1280, height: 840, minWidth: 380, minHeight: 600,
-    backgroundColor: '#0a0c11', title: 'Minhas Finanças', show: false, icon: ICON,
+    backgroundColor: '#1c041c', title: 'Minhas Finanças', show: false, icon: ICON,
     webPreferences: { contextIsolation: true, sandbox: true, spellcheck: false, backgroundThrottling: false, preload: path.join(__dirname, 'preload.js') },
   });
   win.loadFile(path.join(__dirname, '..', 'docs', 'index.html'));

@@ -3,7 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0a0c11">
+<meta name="theme-color" content="#1c041c">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Poppins:ital,wght@0,500;0,600;0,700;0,800;1,800&display=swap" rel="stylesheet">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -14,13 +16,15 @@
 <title>Minhas Finanças</title>
 <style>
 :root{
-  --bg:#0a0c11;--s1:#12151d;--s2:#191d28;--s3:#222735;--line:rgba(255,255,255,.07);--line2:rgba(255,255,255,.12);
-  --tx:#eef1f7;--tx2:#9aa3b5;--tx3:#69728a;
-  --ac:#8b7bff;--ac2:#5eead4;--ok:#34d399;--warn:#fbbf24;--bad:#f87171;
+  --bg:#1c041c;--s1:#2a0730;--s2:#35093a;--s3:#42104a;--line:rgba(255,255,255,.08);--line2:rgba(255,255,255,.14);
+  --tx:#ffffff;--tx2:rgba(255,255,255,.78);--tx3:rgba(255,255,255,.52);
+  --ac:#ff6a13;--ac2:#ffc400;--ok:#3ddc97;--warn:#ffc400;--bad:#ff4d63;
+  --grad:linear-gradient(100deg,#ff4655 0%,#ff5a00 45%,#ffc400 100%);--ink:#2e0830;
+  --hf:Poppins,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   --r:18px;--sat:env(safe-area-inset-top);--sab:env(safe-area-inset-bottom);
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
-html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Inter,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 Inter,-apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 body{min-height:100vh;overscroll-behavior-y:none}
 button,input,select,textarea{font:inherit;color:inherit}
 button{cursor:pointer;border:0;background:none;padding:0}
@@ -29,7 +33,7 @@ button{cursor:pointer;border:0;background:none;padding:0}
 
 /* ---------- layout ---------- */
 .app{min-height:100vh;padding-bottom:calc(84px + var(--sab))}
-.top{position:sticky;top:0;z-index:20;padding:calc(10px + var(--sat)) 16px 10px;background:rgba(10,12,17,.82);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.top{position:sticky;top:0;z-index:20;padding:calc(10px + var(--sat)) 16px 10px;background:rgba(28,4,28,.85);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
 .top h1{font-size:20px;margin:0;font-weight:700;letter-spacing:-.02em;flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .month{display:flex;align-items:center;background:var(--s2);border:1px solid var(--line);border-radius:999px;height:36px}
 .month button{width:34px;height:34px;display:grid;place-items:center;color:var(--tx2)}
@@ -39,11 +43,11 @@ button{cursor:pointer;border:0;background:none;padding:0}
 .sync.off{background:var(--bad);box-shadow:0 0 0 4px rgba(248,113,113,.15)}
 main{padding:16px;max-width:1100px;margin:0 auto}
 
-.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;align-items:center;padding:8px 8px calc(8px + var(--sab));background:rgba(18,21,29,.92);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
+.nav{position:fixed;left:0;right:0;bottom:0;z-index:30;display:flex;justify-content:space-around;align-items:center;padding:8px 8px calc(8px + var(--sab));background:rgba(34,6,38,.94);backdrop-filter:blur(18px);-webkit-backdrop-filter:blur(18px);border-top:1px solid var(--line)}
 .nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--tx3);padding:4px 0;font-weight:600}
 .nav button svg{width:24px;height:24px}
 .nav button.on{color:var(--tx)}
-.nav .fab{flex:none;width:56px;height:56px;border-radius:18px;background:linear-gradient(135deg,var(--ac),#6d5dfc 50%,#38bdf8);color:#fff;display:grid;place-items:center;margin:-22px 6px 0;box-shadow:0 10px 30px rgba(139,123,255,.45)}
+.nav .fab{flex:none;width:56px;height:56px;border-radius:18px;background:var(--grad);color:var(--ink);display:grid;place-items:center;margin:-22px 6px 0;box-shadow:0 10px 30px rgba(255,106,19,.45)}
 .nav .fab svg{width:28px;height:28px}
 .nav .lbl-side{display:none}
 
@@ -67,16 +71,16 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 /* ---------- cards ---------- */
 .card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:16px;margin-bottom:14px}
 .card h3{margin:0 0 12px;font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--tx3);font-weight:700;display:flex;justify-content:space-between;align-items:center}
-.hero{position:relative;overflow:hidden;border:0;padding:20px;background:radial-gradient(120% 140% at 0% 0%,#3b2f8f 0%,#1d1b3a 45%,#12151d 100%)}
-.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(94,234,212,.25),transparent 70%)}
-.hero .k{color:#c9c3ff;font-size:13px;font-weight:600}
+.hero{position:relative;overflow:hidden;border:0;padding:20px;background:radial-gradient(120% 140% at 0% 0%,#7a1f5c 0%,#42104a 45%,#2a0730 100%)}
+.hero::after{content:"";position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;background:radial-gradient(circle,rgba(255,90,0,.38),transparent 70%)}
+.hero .k{color:#ffc400;font-size:13px;font-weight:600}
 .hero .big{font-size:36px;font-weight:800;letter-spacing:-.03em;margin:4px 0 14px}
 .bar{height:8px;border-radius:99px;background:rgba(255,255,255,.1);overflow:hidden}
-.bar i{display:block;height:100%;border-radius:99px;background:linear-gradient(90deg,var(--ok),var(--ac2))}
+.bar i{display:block;height:100%;border-radius:99px;background:var(--grad)}
 .bar.util i{background:linear-gradient(90deg,var(--ok),var(--warn) 60%,var(--bad))}
 .stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:14px;position:relative;z-index:1}
 .stats div{background:rgba(255,255,255,.06);border-radius:12px;padding:9px 10px}
-.stats small{display:block;color:#b9b4e6;font-size:11px;font-weight:600}
+.stats small{display:block;color:rgba(255,255,255,.7);font-size:11px;font-weight:600}
 .stats b{font-size:15px}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 @media (min-width:600px){.tiles{grid-template-columns:repeat(3,1fr)}}
@@ -95,7 +99,7 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 .chips{display:flex;gap:8px;overflow-x:auto;padding:2px 16px 12px;margin:0 -16px;scrollbar-width:none}
 .chips::-webkit-scrollbar{display:none}
 .chip{flex:none;padding:8px 14px;border-radius:999px;background:var(--s2);border:1px solid var(--line);font-size:13px;font-weight:600;color:var(--tx2);white-space:nowrap}
-.chip.on{background:var(--tx);color:#0a0c11;border-color:var(--tx)}
+.chip.on{background:var(--grad);color:var(--ink);border-color:transparent;font-weight:700}
 .search{width:100%;background:var(--s2);border:1px solid var(--line);border-radius:14px;padding:11px 14px;margin-bottom:12px;outline:none}
 .search:focus{border-color:var(--ac)}
 .group-h{display:flex;align-items:center;justify-content:space-between;margin:18px 2px 8px;font-size:13px;font-weight:700;color:var(--tx2)}
@@ -142,7 +146,7 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 .btns{display:flex;gap:8px;margin:6px 0 16px}
 .btn{flex:1;height:48px;border-radius:14px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px;background:var(--s2);border:1px solid var(--line)}
 .btn svg{width:18px;height:18px}
-.btn.pri{background:linear-gradient(135deg,var(--ac),#6d5dfc);border:0;color:#fff}
+.btn.pri{background:var(--grad);border:0;color:var(--ink);border-radius:999px;font-family:var(--hf);font-weight:700;box-shadow:0 10px 30px rgba(255,90,0,.28)}
 .btn.ok{background:rgba(52,211,153,.14);color:var(--ok);border-color:transparent}
 .btn.danger{background:rgba(248,113,113,.1);color:var(--bad);border-color:transparent}
 .btn:disabled{opacity:.5}
@@ -184,13 +188,13 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 .viewer img{max-width:100%;max-height:100%;object-fit:contain}
 
 /* ---------- login / toast ---------- */
-.login{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:24px;background:radial-gradient(100% 60% at 50% 0%,#2a2366,var(--bg) 70%)}
+.login{position:fixed;inset:0;z-index:90;display:grid;place-items:center;padding:24px;background:radial-gradient(100% 60% at 50% 0%,#5a1250,var(--bg) 70%),var(--bg)}
 .login .box{width:100%;max-width:380px}
-.login img{width:150px;height:150px;border-radius:50%;object-fit:cover;border:3px solid rgba(139,123,255,.6);display:block;margin:0 auto 18px;box-shadow:0 18px 50px rgba(139,123,255,.4)}
+.login img{width:150px;height:150px;border-radius:50%;object-fit:cover;border:3px solid rgba(255,106,19,.6);display:block;margin:0 auto 18px;box-shadow:0 18px 50px rgba(255,106,19,.4)}
 .login h1{text-align:center;margin:0 0 4px;font-size:26px;letter-spacing:-.03em}
 .login p{text-align:center;color:var(--tx2);margin:0 0 22px;font-size:14px}
 .err{color:var(--bad);font-size:13px;min-height:18px;margin:4px 2px 10px}
-.toast{position:fixed;left:50%;bottom:calc(96px + var(--sab));transform:translateX(-50%) translateY(20px);background:var(--tx);color:#0a0c11;padding:11px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:all .25s;z-index:99;max-width:90vw;text-align:center}
+.toast{position:fixed;left:50%;bottom:calc(96px + var(--sab));transform:translateX(-50%) translateY(20px);background:var(--grad);color:var(--ink);padding:11px 18px;border-radius:999px;font-weight:600;font-size:14px;opacity:0;pointer-events:none;transition:all .25s;z-index:99;max-width:90vw;text-align:center}
 .toast.show{opacity:1;transform:translateX(-50%)}
 @media (min-width:960px){.toast{bottom:30px;margin-left:120px}}
 .set-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 0;border-top:1px solid var(--line)}
@@ -206,9 +210,9 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 .top .icon-btn{width:36px;height:36px;border-radius:11px}
 .heros{display:grid;gap:14px}
 .hero .cur{position:relative;z-index:1;display:inline-block;font-size:11px;font-weight:800;letter-spacing:.06em;background:rgba(255,255,255,.12);padding:3px 9px;border-radius:99px;margin-bottom:8px}
-.hero.brl{background:radial-gradient(120% 140% at 0% 0%,#14532d 0%,#11261d 45%,#12151d 100%)}
-.hero.brl .k,.hero.brl .stats small{color:#a7f3d0}
-.hero.brl::after{background:radial-gradient(circle,rgba(250,204,21,.18),transparent 70%)}
+.hero.brl{background:radial-gradient(120% 140% at 0% 0%,#8c1a45 0%,#4a0f4c 50%,#2a0730 100%)}
+.hero.brl .k,.hero.brl .stats small{color:#ffe066}
+.hero.brl::after{background:radial-gradient(circle,rgba(255,196,0,.3),transparent 70%)}
 .ag-day{margin:16px 2px 8px;font-size:13px;font-weight:700;color:var(--tx2);display:flex;justify-content:space-between}
 .ag-day.today{color:var(--ac)}
 .ag-day:first-child{margin-top:2px}
@@ -240,6 +244,18 @@ main{padding:16px;max-width:1100px;margin:0 auto}
 .due.none b{font-size:13px;padding:4px 0}
 .sched .when-soon{color:var(--warn)}.sched .when-late{color:var(--bad)}
 
+
+/* Identidade: títulos em Poppins, destaques no degradê pôr do sol */
+h1,h2,h3,.hero .big,.amt,.brand,.group-h,.stats b,.tile .v,.ledger .l.tot,.due b,.kv b{font-family:var(--hf)}
+.top h1,.login h1,.hero .big{font-weight:800;letter-spacing:-.02em}
+.hero .big{background:linear-gradient(90deg,#fff 0%,#fff 55%,#ffd36b 100%);-webkit-background-clip:text;background-clip:text;color:transparent}
+.login h1{font-size:30px}
+.login h1::after{content:"";display:block;width:64px;height:5px;border-radius:9px;margin:10px auto 0;background:var(--grad)}
+.nav button.on{color:#ffc400}
+.nav .fab{box-shadow:0 12px 30px rgba(255,90,0,.45)}
+.top h1{font-family:var(--hf)}
+body{background:radial-gradient(90% 50% at 100% 0%,rgba(255,90,0,.10),transparent 60%),radial-gradient(80% 50% at 0% 100%,rgba(122,31,92,.35),transparent 60%),var(--bg);background-attachment:fixed}
+.card,.row,.tile{box-shadow:0 1px 0 rgba(255,255,255,.04) inset}
 /* Celular: tudo em coluna, nada cortado */
 @media (max-width:599px){
   .top{gap:8px;padding-left:12px;padding-right:12px}
@@ -727,7 +743,7 @@ function viewHome() {
   const up = upcoming(8);
   let h = `<div class="grid2"><div><div class="heros">${heroHTML('USD', T.USD || { debtTot:0, debtPaid:0, monTot:0, monPaid:0, inc:0, incGot:0 })}${T.BRL ? heroHTML('BRL', T.BRL) : ''}</div>`;
   h += `<div class="dim" style="font-size:12px;margin:-4px 4px 14px">Dívidas: valor total menos tudo que já foi pago. Contas do mês: ${esc(monthName(month))}.</div>`;
-  if (noValue > 8) h += `<button class="card" style="width:100%;text-align:left;display:flex;gap:12px;align-items:center;border-color:rgba(139,123,255,.35)" data-go="list">
+  if (noValue > 8) h += `<button class="card" style="width:100%;text-align:left;display:flex;gap:12px;align-items:center;border-color:rgba(255,106,19,.35)" data-go="list">
       <span style="font-size:26px">✍️</span><span><b>Comece preenchendo os valores</b><br><small class="muted">${noValue} contas ainda sem valor total. Toque numa conta → ✏️.</small></span></button>`;
   h += `</div><div><div class="card"><h3>Próximos pagamentos <button class="linkbtn" data-go="agenda">agenda</button></h3>
     ${up.length ? up.map(agRow).join('') : `<div class="empty">Nenhum pagamento com data nos próximos dias.<br>Abra uma dívida e toque em “Programar datas”, ou defina o dia de vencimento nas contas mensais.</div>`}
@@ -908,13 +924,13 @@ function viewSet() {
 function downloadCard() {
   if (NATIVE) return `<div class="card"><h3>App instalado</h3><div class="muted" style="font-size:14px">Você está usando o app ${PLATFORM === 'android' ? 'para Android' : 'para computador'}. Para atualizar, baixe a versão nova em <a href="${esc(REL)}" target="_blank" rel="noopener" class="linkbtn">${esc(REL.replace(/^https:\/\//, ''))}</a> e instale por cima — seus dados continuam no banco.</div></div>`;
   const dl = f => REL.replace(/\/latest\/?$/, '/latest/download/') + f;
-  const b = (os, label, sub, file, ic) => `<a class="row" href="${esc(dl(file))}" style="text-decoration:none;color:inherit;${PLATFORM === os ? 'border-color:rgba(139,123,255,.5)' : ''}">
+  const b = (os, label, sub, file, ic) => `<a class="row" href="${esc(dl(file))}" style="text-decoration:none;color:inherit;${PLATFORM === os ? 'border-color:rgba(255,106,19,.5)' : ''}">
       <span class="avatar" style="background:var(--s3)">${ic}</span><div class="mid"><div class="nm">${label}${PLATFORM === os ? ' <span class="pill paid">seu aparelho</span>' : ''}</div><div class="sub">${sub}</div></div>${I.dl.replace('<svg', '<svg width="20" height="20"')}</a>`;
   return `<div class="card"><h3>Baixar o app</h3>
     ${b('android', 'Android', 'Arquivo .apk — abra e toque em Instalar', 'MinhasFinancas-Android.apk', '🤖')}
     ${b('win', 'Windows', 'Instalador .exe', 'MinhasFinancas-Windows.exe', '🪟')}
     ${b('mac', 'Mac', 'Arquivo .dmg — 1ª vez: clique com o botão direito → Abrir', 'MinhasFinancas-Mac.dmg', '🍎')}
-    <div class="row" style="cursor:default;${PLATFORM === 'ios' ? 'border-color:rgba(139,123,255,.5)' : ''}"><span class="avatar" style="background:var(--s3)">📱</span><div class="mid"><div class="nm">iPhone</div><div class="sub" style="white-space:normal">No Safari: Compartilhar → “Adicionar à Tela de Início”. Abre em tela cheia, como app.</div></div></div>
+    <div class="row" style="cursor:default;${PLATFORM === 'ios' ? 'border-color:rgba(255,106,19,.5)' : ''}"><span class="avatar" style="background:var(--s3)">📱</span><div class="mid"><div class="nm">iPhone</div><div class="sub" style="white-space:normal">No Safari: Compartilhar → “Adicionar à Tela de Início”. Abre em tela cheia, como app.</div></div></div>
     <button class="btn pri hide" id="install-btn" style="width:100%;margin-top:6px">Instalar direto do navegador</button>
     <a href="${esc(REL)}" target="_blank" rel="noopener" class="linkbtn" style="display:block;margin-top:10px">Todas as versões →</a>
   </div>`;
@@ -1171,7 +1187,7 @@ function buyHTML_form({ id }) {
       <div id="ph-box"></div>
       <div class="photo-acts"><button type="button" class="btn" data-pick="cam">${I.cam} Câmera</button><button type="button" class="btn" data-pick="file">${I.img} Galeria / arquivo</button></div>
     </div>
-    <button class="btn pri" style="width:100%;background:linear-gradient(135deg,#f59e0b,#f97316)" type="submit">Salvar compra</button>
+    <button class="btn pri" style="width:100%;background:var(--grad)" type="submit">Salvar compra</button>
   </form>`;
 }
 function bindBuy(sh) {
@@ -1473,7 +1489,7 @@ async function disableNotif() { notifOn = false; localStorage.removeItem(NOTIF_K
 async function showNotif(title, body, tag) {
   if (!notifOn) return;
   try {
-    if (LN()) { await LN().schedule({ notifications:[{ id:hashId((tag || title) + '#now'), title, body, smallIcon:'ic_stat_notify', iconColor:'#8B7BFF' }] }); return; }
+    if (LN()) { await LN().schedule({ notifications:[{ id:hashId((tag || title) + '#now'), title, body, smallIcon:'ic_stat_notify', iconColor:'#FF6A13' }] }); return; }
     if (!('Notification' in window) || Notification.permission !== 'granted') return;
     if (!NATIVE && navigator.serviceWorker) {
       const reg = await navigator.serviceWorker.getRegistration();
@@ -1509,7 +1525,7 @@ async function doSchedule() {
   if (sig === localStorage.getItem('fin_lnsig')) return;
   try {
     await cancelNative();
-    if (future.length) await LN().schedule({ notifications:future.map(e => ({ id:hashId(e.key), title:e.title, body:e.body, schedule:{ at:new Date(e.at), allowWhileIdle:true }, smallIcon:'ic_stat_notify', iconColor:'#8B7BFF' })) });
+    if (future.length) await LN().schedule({ notifications:future.map(e => ({ id:hashId(e.key), title:e.title, body:e.body, schedule:{ at:new Date(e.at), allowWhileIdle:true }, smallIcon:'ic_stat_notify', iconColor:'#FF6A13' })) });
     localStorage.setItem('fin_lnsig', sig);
   } catch {}
 }
