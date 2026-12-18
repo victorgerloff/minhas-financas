@@ -504,7 +504,10 @@ function agenda(M) {
       if (owed(i) && remaining(i) <= 0 && !ps) continue;
       const lastP = paysOf(i.id, M).sort((a, b) => (b.d || '').localeCompare(a.d || ''))[0];
       dueIds.add(i.id);
-      out.push({ d:dueDate(M, i.due), i, a:ps, paid:ps > 0, pdate:lastP && lastP.d });
+      // Valor a mostrar: o que foi pago; senão o valor do mês informado; senão o saldo que falta.
+      const rem = Math.max(0, remaining(i)), mp = +i.mp || 0;
+      const a = ps || (mp ? (rem ? Math.min(mp, rem) : mp) : rem);
+      out.push({ d:dueDate(M, i.due), i, a, paid:ps > 0, pdate:lastP && lastP.d, saldo:!ps && !mp && rem > 0 });
       continue;
     }
     const tot = +i.total || 0, ps = paidMonth(i.id, M);
@@ -723,8 +726,8 @@ function agRow(e) {
   return `<div class="row ${e.paid ? 'paidrow' : ''}" data-open="${e.i.id}" role="button" tabindex="0">
     <button class="chk ${e.paid ? 'paid' : e.part ? 'partial' : ''}" ${e.paid ? '' : e.sid ? `data-paysched="${e.sid}"` : `data-toggle="${e.i.id}"`} aria-label="Marcar como pago">${I.check}</button>
     ${dueBadge({ d:e.d, paid:e.paid })}
-    <div class="mid"><div class="nm">${esc(e.i.n)}</div><div class="sub">${esc(dLong(e.d))}${e.extra ? ' · pagamento extra' : ''}${e.sid ? ' · programado' : ''}</div></div>
-    <div class="rt"><div class="amt num" style="${inc ? 'color:var(--ok)' : ''}">${e.a ? money(e.a, e.i.cur) : '<span class="dim">—</span>'}</div>${pill}</div>
+    <div class="mid"><div class="nm">${esc(e.i.n)}</div><div class="sub">${esc(dLong(e.d))}${e.extra ? ' · pagamento extra' : ''}${e.sid ? ' · programado' : ''}${e.saldo ? ' · saldo total' : ''}</div></div>
+    <div class="rt"><div class="amt num" style="${inc ? 'color:var(--ok)' : ''}">${e.a ? money(e.a, e.i.cur) : '<span class="dim" style="font-size:13px;font-weight:600">Toque para informar o valor</span>'}</div>${pill}</div>
   </div>`;
 }
 
@@ -786,7 +789,7 @@ function viewList() {
 function viewAgenda() {
   const ev = agenda(month);
   const sum = {};
-  ev.filter(e => e.i.s !== 'receitas').forEach(e => { const c = e.i.cur === 'BRL' ? 'BRL' : 'USD'; sum[c] = sum[c] || { t:0, p:0 }; sum[c].t += e.a; if (e.paid) sum[c].p += e.a; });
+  ev.filter(e => e.i.s !== 'receitas' && !e.saldo).forEach(e => { const c = e.i.cur === 'BRL' ? 'BRL' : 'USD'; sum[c] = sum[c] || { t:0, p:0 }; sum[c].t += e.a; if (e.paid) sum[c].p += e.a; });
   let h = `<div class="card"><h3>Pagamentos com data em ${esc(monthName(month))}</h3>
     ${Object.keys(sum).length ? Object.entries(sum).map(([c, v]) => `<div class="num" style="margin:6px 0"><b style="font-size:18px">Falta ${money(Math.max(0, v.t - v.p), c)}</b><br><small class="muted">pago ${money(v.p, c)} de ${money(v.t, c)}</small></div>`).join('') : '<div class="dim">Nada com data neste mês.</div>'}
   </div>`;
@@ -1011,6 +1014,7 @@ function editHTML({ id, sect: preset }) {
       <div class="f"><label>Moeda</label><select name="cur"><option value="USD" ${i.cur !== 'BRL' ? 'selected' : ''}>US$ dólar</option><option value="BRL" ${i.cur === 'BRL' ? 'selected' : ''}>R$ real</option></select></div></div>
     <div class="dim" id="tot-h" style="font-size:12px;margin:-4px 2px 12px"></div>
     <div class="f"><label id="due-l">Dia do vencimento (todo mês)</label><input name="due" type="number" min="1" max="31" inputmode="numeric" value="${esc(i.due || '')}" placeholder="1–31"></div>
+    <div class="f" data-show="debt"><label>Valor a pagar por mês (fatura ou mínimo)</label><input name="mp" inputmode="decimal" value="${numIn(i.mp)}" placeholder="0,00"></div>
     <div class="f2" data-show="debt">
       <div class="f" data-show="card"><label>Limite</label><input name="lim" inputmode="decimal" value="${numIn(i.lim)}" placeholder="0,00"></div>
       <div class="f"><label>Juros APR %</label><input name="apr" inputmode="decimal" value="${numIn(i.apr)}" placeholder="0"></div></div>
@@ -1047,7 +1051,7 @@ function bindEdit(sh) {
     const d = {
       n:f.n.value.trim(), s, o:f.o.value, cur:f.cur.value, total:parseMoney(f.total.value),
       due:Math.min(31, Math.max(0, parseInt(f.due.value) || 0)) || null,
-      lim:s === 'cartoes' ? parseMoney(f.lim.value) : null, apr:debt ? parseMoney(f.apr.value) : null,
+      lim:s === 'cartoes' ? parseMoney(f.lim.value) : null, mp:debt ? parseMoney(f.mp.value) : null, apr:debt ? parseMoney(f.apr.value) : null,
       auto:f.auto.checked || null, note:f.note.value.trim() || null, c:old.c || curYM(), ord:old.ord || null,
     };
     if (!d.n) return f.n.focus();
