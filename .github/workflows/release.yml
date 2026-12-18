@@ -20,6 +20,7 @@ permissions:
 jobs:
   version:
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     outputs:
       tag: ${{ steps.v.outputs.tag }}
       name: ${{ steps.v.outputs.name }}
@@ -33,6 +34,7 @@ jobs:
   android:
     needs: version
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -78,11 +80,19 @@ jobs:
           - { os: windows-latest, cmd: 'dist:win', file: 'dist/MinhasFinancas-Windows.exe', name: windows }
           - { os: macos-latest, cmd: 'dist:mac', file: 'dist/MinhasFinancas-Mac.dmg', name: mac }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
         with: { node-version: 24, cache: npm }
-      - run: npm ci
+      # npm ci às vezes trava nos servidores do GitHub: limita o tempo e tenta de novo uma vez
+      - id: ci
+        run: npm ci
+        timeout-minutes: 8
+        continue-on-error: true
+      - if: steps.ci.outcome != 'success'
+        run: npm ci
+        timeout-minutes: 8
       - run: npm version ${{ needs.version.outputs.name }} --no-git-tag-version --allow-same-version
       - run: npm run ${{ matrix.cmd }}
         env:
@@ -93,6 +103,7 @@ jobs:
   publish:
     needs: [version, android, desktop]
     runs-on: ubuntu-latest
+    timeout-minutes: 30
     steps:
       - uses: actions/download-artifact@v4
         with: { path: out, merge-multiple: true }
