@@ -1,6 +1,6 @@
 // Minhas Finanças — service worker: lets the app open offline and be installed.
 // Data never goes through the cache: it streams live from Firebase.
-const CACHE = 'financas-v8';
+const CACHE = 'financas-v9';
 const SHELL = ['./', './index.html', './manifest.json', './config.js', './icons/icon-192.png', './icons/icon-512.png', './icons/icon-180.png'];
 
 self.addEventListener('install', e => {
