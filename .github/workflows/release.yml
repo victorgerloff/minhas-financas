@@ -79,6 +79,7 @@ jobs:
         include:
           - { os: windows-latest, cmd: 'dist:win', file: 'dist/MinhasFinancas-Windows.exe', name: windows }
           - { os: macos-latest, cmd: 'dist:mac', file: 'dist/MinhasFinancas-Mac.dmg', name: mac }
+          - { os: macos-latest, cmd: 'dist:mac-intel', file: 'dist/MinhasFinancas-Mac-Intel.dmg', name: mac-intel }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -117,7 +118,9 @@ jobs:
             **Baixe o app do seu aparelho:**
             - 🤖 **Android:** `MinhasFinancas-Android.apk` — abra o arquivo no celular e toque em *Instalar* (permita "instalar apps desconhecidos" se o Android pedir).
             - 🪟 **Windows:** `MinhasFinancas-Windows.exe` — se aparecer "O Windows protegeu o computador", clique em *Mais informações → Executar assim mesmo*.
-            - 🍎 **Mac:** `MinhasFinancas-Mac.dmg` — arraste para Aplicativos; na 1ª vez, clique com o botão direito no app → *Abrir*.
+            - 🍎 **Mac com chip Apple (M1, M2, M3, M4…):** `MinhasFinancas-Mac.dmg`
+            - 🍎 **Mac com processador Intel:** `MinhasFinancas-Mac-Intel.dmg`
+              Arraste para Aplicativos. Na 1ª vez: abra o app, clique em OK, vá em Ajustes do Sistema → Privacidade e Segurança → *Abrir Mesmo Assim*. (Para saber o chip:  → Sobre Este Mac.)
             - 📱 **iPhone:** abra o site do app no Safari → Compartilhar → *Adicionar à Tela de Início*.
 
             Para atualizar, instale a versão nova por cima. Os dados ficam no banco e não se perdem.

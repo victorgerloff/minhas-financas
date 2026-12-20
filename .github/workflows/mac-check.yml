@@ -13,7 +13,7 @@ jobs:
     timeout-minutes: 15
     steps:
       - name: Baixar o instalador publicado
-        run: curl -sSL -o app.dmg https://github.com/victorgerloff/minhas-financas/releases/latest/download/MinhasFinancas-Mac.dmg && ls -la app.dmg && sw_vers && uname -m
+        run: curl -sSfL -o app.dmg https://github.com/victorgerloff/minhas-financas/releases/latest/download/MinhasFinancas-Mac.dmg && ls -la app.dmg && sw_vers && uname -m
       - name: Abrir o dmg e copiar o app
         run: |
           hdiutil attach app.dmg -nobrowse -mountpoint /tmp/mf

@@ -60,7 +60,8 @@ Os apps são gerados automaticamente pelo GitHub (aba **Actions → Gerar apps**
 |---|---|
 | Android | `MinhasFinancas-Android.apk` |
 | Windows | `MinhasFinancas-Windows.exe` |
-| Mac | `MinhasFinancas-Mac.dmg` |
+| Mac com chip Apple (M1, M2…) | `MinhasFinancas-Mac.dmg` |
+| Mac com processador Intel | `MinhasFinancas-Mac-Intel.dmg` |
 | iPhone | sem arquivo: Safari → Compartilhar → "Adicionar à Tela de Início" |
 
 Link direto: `https://github.com/<usuário>/minhas-financas/releases/latest`

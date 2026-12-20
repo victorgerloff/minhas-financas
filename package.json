@@ -8,8 +8,9 @@
   "scripts": {
     "desktop": "electron .",
     "dist:win": "electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --publish never",
-    "android:sync": "cap sync android"
+    "dist:mac": "electron-builder --mac --arm64 --publish never",
+    "android:sync": "cap sync android",
+    "dist:mac-intel": "electron-builder --mac --x64 -c.mac.artifactName=MinhasFinancas-Mac-Intel.${ext} --publish never"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -53,12 +54,7 @@
     },
     "mac": {
       "target": [
-        {
-          "target": "dmg",
-          "arch": [
-            "universal"
-          ]
-        }
+        "dmg"
       ],
       "icon": "build/icon.png",
       "category": "public.app-category.finance",

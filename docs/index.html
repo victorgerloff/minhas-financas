@@ -929,7 +929,8 @@ function downloadCard() {
   return `<div class="card"><h3>Baixar o app</h3>
     ${b('android', 'Android', 'Arquivo .apk — abra e toque em Instalar', 'MinhasFinancas-Android.apk', '🤖')}
     ${b('win', 'Windows', 'Instalador .exe', 'MinhasFinancas-Windows.exe', '🪟')}
-    ${b('mac', 'Mac', 'Arquivo .dmg — 1ª vez: clique com o botão direito → Abrir', 'MinhasFinancas-Mac.dmg', '🍎')}
+    ${b('mac', 'Mac com chip Apple (M1, M2, M3…)', 'Arquivo .dmg — 1ª vez: Ajustes → Privacidade e Segurança → Abrir Mesmo Assim', 'MinhasFinancas-Mac.dmg', '🍎')}
+    ${b('mac', 'Mac com processador Intel', 'Para saber o chip:  → Sobre Este Mac', 'MinhasFinancas-Mac-Intel.dmg', '🍎')}
     <div class="row" style="cursor:default;${PLATFORM === 'ios' ? 'border-color:rgba(255,106,19,.5)' : ''}"><span class="avatar" style="background:var(--s3)">📱</span><div class="mid"><div class="nm">iPhone</div><div class="sub" style="white-space:normal">No Safari: Compartilhar → “Adicionar à Tela de Início”. Abre em tela cheia, como app.</div></div></div>
     <button class="btn pri hide" id="install-btn" style="width:100%;margin-top:6px">Instalar direto do navegador</button>
     <a href="${esc(REL)}" target="_blank" rel="noopener" class="linkbtn" style="display:block;margin-top:10px">Todas as versões →</a>
