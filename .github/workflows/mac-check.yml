@@ -4,6 +4,9 @@ on:
   push:
     branches: [main]
     paths: ['.github/workflows/mac-check.yml']
+  workflow_run:
+    workflows: ['Gerar apps']
+    types: [completed]
 jobs:
   check:
     runs-on: macos-latest
@@ -27,8 +30,7 @@ jobs:
       - name: Abrir o app por 20 segundos
         run: |
           APP=$(ls -d ~/*.app | head -1); xattr -cr "$APP"
-          BIN=$(ls "$APP/Contents/MacOS/" | head -1)
-          ("$APP/Contents/MacOS/$BIN" > out.log 2>&1 &) ; sleep 20
-          pgrep -fl "$BIN" && echo "APP CONTINUA ABERTO" || echo "APP FECHOU"
-          cat out.log | tail -40
-          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | tail -5
+          open "$APP"; sleep 20
+          if pgrep -f "Contents/MacOS/Minhas" >/dev/null; then echo "RESULTADO: APP CONTINUA ABERTO"; else echo "RESULTADO: APP FECHOU"; fi
+          ls -t ~/Library/Logs/DiagnosticReports/ 2>/dev/null | head -3
+          f=$(ls -t ~/Library/Logs/DiagnosticReports/*Minhas* 2>/dev/null | head -1); [ -n "$f" ] && head -60 "$f" || true

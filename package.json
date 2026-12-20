@@ -63,7 +63,9 @@
       "icon": "build/icon.png",
       "category": "public.app-category.finance",
       "artifactName": "MinhasFinancas-Mac.${ext}",
-      "identity": "-"
+      "identity": "-",
+      "hardenedRuntime": false,
+      "gatekeeperAssess": false
     },
     "dmg": {
       "title": "Minhas Finanças"
