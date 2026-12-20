@@ -8,9 +8,9 @@
   "scripts": {
     "desktop": "electron .",
     "dist:win": "electron-builder --win --publish never",
-    "dist:mac": "electron-builder --mac --arm64 --publish never",
+    "dist:mac": "electron-builder --mac --arm64 -c.productName=MinhasFinancas --publish never",
     "android:sync": "cap sync android",
-    "dist:mac-intel": "electron-builder --mac --x64 '-c.mac.artifactName=MinhasFinancas-Mac-Intel.${ext}' --publish never"
+    "dist:mac-intel": "electron-builder --mac --x64 -c.productName=MinhasFinancas '-c.mac.artifactName=MinhasFinancas-Mac-Intel.${ext}' --publish never"
   },
   "dependencies": {
     "@capacitor/android": "^9.2.0",
@@ -61,7 +61,10 @@
       "artifactName": "MinhasFinancas-Mac.${ext}",
       "identity": "-",
       "hardenedRuntime": false,
-      "gatekeeperAssess": false
+      "gatekeeperAssess": false,
+      "extendInfo": {
+        "CFBundleDisplayName": "Minhas Finanças"
+      }
     },
     "dmg": {
       "title": "Minhas Finanças"
