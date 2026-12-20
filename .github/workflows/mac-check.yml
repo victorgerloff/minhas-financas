@@ -1,0 +1,34 @@
+name: Verificar app do Mac
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/mac-check.yml']
+jobs:
+  check:
+    runs-on: macos-latest
+    timeout-minutes: 15
+    steps:
+      - name: Baixar o instalador publicado
+        run: curl -sSL -o app.dmg https://github.com/victorgerloff/minhas-financas/releases/latest/download/MinhasFinancas-Mac.dmg && ls -la app.dmg && sw_vers && uname -m
+      - name: Abrir o dmg e copiar o app
+        run: |
+          hdiutil attach app.dmg -nobrowse -mountpoint /tmp/mf
+          ls -la /tmp/mf
+          cp -R "/tmp/mf/"*.app ~/ && ls ~ | grep -i app
+      - name: Assinatura
+        run: |
+          APP=$(ls -d ~/*.app | head -1); echo "$APP"
+          codesign -dv --verbose=4 "$APP" 2>&1 || true
+          codesign --verify --deep --strict --verbose=2 "$APP" 2>&1 || true
+          lipo -info "$APP/Contents/MacOS/"* || true
+          xattr -w com.apple.quarantine "0081;00000000;Safari;" "$APP"
+          spctl --assess --type execute -vv "$APP" 2>&1 || true
+      - name: Abrir o app por 20 segundos
+        run: |
+          APP=$(ls -d ~/*.app | head -1); xattr -cr "$APP"
+          BIN=$(ls "$APP/Contents/MacOS/" | head -1)
+          ("$APP/Contents/MacOS/$BIN" > out.log 2>&1 &) ; sleep 20
+          pgrep -fl "$BIN" && echo "APP CONTINUA ABERTO" || echo "APP FECHOU"
+          cat out.log | tail -40
+          ls ~/Library/Logs/DiagnosticReports/ 2>/dev/null | tail -5
