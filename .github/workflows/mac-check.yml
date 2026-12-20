@@ -39,7 +39,7 @@ jobs:
           set +e
           APP=$(ls -d ~/*.app | head -1); pkill -f "Contents/MacOS/Minhas" || true; sleep 2
           export ELECTRON_ENABLE_LOGGING=1
-          "$APP/Contents/MacOS/Minhas Finanças" > run.log 2>&1 &
+          "$APP/Contents/MacOS/$(ls "$APP/Contents/MacOS/" | head -1)" > run.log 2>&1 &
           PID=$!; sleep 25
           if kill -0 $PID 2>/dev/null; then echo "RESULTADO2: PROCESSO VIVO"; else wait $PID; echo "RESULTADO2: SAIU codigo=$?"; fi
           echo "--- saída"; tail -60 run.log
