@@ -75,6 +75,7 @@ jobs:
   desktop:
     needs: version
     strategy:
+      fail-fast: false
       matrix:
         include:
           - { os: windows-latest, cmd: 'dist:win', file: 'dist/MinhasFinancas-Windows.exe', name: windows }
