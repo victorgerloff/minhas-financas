@@ -47,6 +47,34 @@ jobs:
           f=$(ls -t ~/Library/Logs/DiagnosticReports/*Minhas* 2>/dev/null | head -1); [ -n "$f" ] && { echo "--- crash $f"; python3 -c "import json,sys;t=open(sys.argv[1]).read().split(chr(10),1);d=json.loads(t[1]);print(json.dumps(d.get('exception'),indent=1));print(d.get('termination'));th=d['threads'][d.get('faultingThread',0)];imgs=d['usedImages'];[print(f.get('symbol'),imgs[f['imageIndex']].get('name')) for f in th['frames'][:25]]" "$f"; } || echo "sem crash"
           exit 0
 
+  pack:
+    runs-on: macos-latest
+    timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        v: ['atual', 'sem-cedilha', 'sem-asar']
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - name: Empacotar (${{ matrix.v }}) e abrir
+        run: |
+          set +e
+          case "${{ matrix.v }}" in
+            atual) X="";;
+            sem-cedilha) X="-c.productName=MinhasFinancas";;
+            sem-asar) X="-c.asar=false";;
+          esac
+          npx electron-builder --mac --arm64 --dir --publish never $X > b.log 2>&1 || tail -20 b.log
+          APP=$(ls -d dist/mac*/*.app | head -1); echo "APP=$APP"
+          BIN=$(ls "$APP/Contents/MacOS/" | head -1)
+          "$APP/Contents/MacOS/$BIN" > run.log 2>&1 &
+          PID=$!; sleep 25
+          if kill -0 $PID 2>/dev/null; then echo "RESULTADO-PACK ${{ matrix.v }}: PROCESSO VIVO"; else wait $PID; echo "RESULTADO-PACK ${{ matrix.v }}: SAIU codigo=$?"; fi
+          tail -15 run.log
+          exit 0
   raw:
     runs-on: macos-latest
     timeout-minutes: 15
